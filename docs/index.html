@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>عيار الذهب — لوحة إدارة المحلات والاشتراكات</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --surface-2: #26231d;
+      --border: #332e24;
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.14);
+      --text: #f8f9fa;
+      --muted: #a8a295;
+      --ok: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Cairo', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      min-height: 100vh;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card { width: 100%; max-width: 420px; }
+    .logo-badge {
+      background: #faf8f3;
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      padding: 12px 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .logo-badge img { height: 56px; object-fit: contain; }
+    h1, h2, h3 { margin: 0; }
+    .gold { color: var(--gold); }
+    .muted { color: var(--muted); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #161616;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-gold { background: var(--gold); color: #1f1b12; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
+    .btn-outline:hover { border-color: var(--gold); color: var(--gold); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: var(--danger); color: #fca5a5; }
+    .btn-ok { background: rgba(34, 197, 94, 0.15); border-color: var(--ok); color: #86efac; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-row img { height: 42px; background: #faf8f3; padding: 5px 10px; border-radius: 10px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .toolbar input { flex: 1; min-width: 220px; }
+    .toolbar select { width: 190px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td {
+      text-align: right;
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    th { color: var(--muted); font-weight: 700; font-size: 13px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .badge-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge-gold { background: var(--gold-soft); color: var(--gold); }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-top: 12px;
+      font-size: 13px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid var(--danger);
+      color: #fca5a5;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: var(--surface-2);
+      border: 1px solid var(--gold);
+      color: var(--text);
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      display: none;
+      z-index: 999;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- شاشة تسجيل الدخول للمدير -->
+  <div id="loginView" class="login-wrap">
+    <div class="card login-card">
+      <div style="text-align:center;">
+        <div class="logo-badge"><img src="./logo.png" alt="عيار الذهب" /></div>
+        <h2 class="gold">لوحة إدارة عيار الذهب</h2>
+        <p class="muted" style="margin:6px 0 22px;font-size:14px;">تسجيل الدخول بحساب المدير (ADMIN)</p>
+      </div>
+      <form id="loginForm">
+        <div style="margin-bottom:14px;">
+          <label for="email">البريد الإلكتروني</label>
+          <input id="email" type="email" dir="ltr" required placeholder="oumarmoustapha400@gmail.com" />
+        </div>
+        <div style="margin-bottom:18px;">
+          <label for="password">كلمة المرور</label>
+          <input id="password" type="password" dir="ltr" required placeholder="••••••••" />
+        </div>
+        <button id="loginBtn" type="submit" class="btn btn-gold" style="width:100%;padding:13px;">تسجيل الدخول</button>
+        <div id="loginError" class="alert hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- لوحة التحكم الرئيسية -->
+  <div id="appView" class="container hidden">
+    <div class="topbar">
+      <div class="brand-row">
+        <img src="./logo.png" alt="عيار الذهب" />
+        <div>
+          <h2 class="gold">إدارة المحلات والاشتراكات</h2>
+          <div id="adminEmailLabel" class="muted" style="font-size:13px;"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="refreshRateBtn" class="btn btn-outline">تحديث سعر الذهب الآن</button>
+        <button id="reloadBtn" class="btn btn-outline">تحديث القائمة</button>
+        <button id="logoutBtn" class="btn btn-danger">تسجيل الخروج</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="card">
+        <div class="muted" style="font-size:13px;">إجمالي المحلات</div>
+        <div id="statTotal" class="stat-value gold">0</div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:13px;">المحلات النشطة</div>
+        <div id="statActive" class="stat-value" style="color:var(--ok);">0</div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:13px;">موقوفة / منتهية</div>
+        <div id="statExpired" class="stat-value" style="color:var(--danger);">0</div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:13px;">آخر سعر عيار 22 (API)</div>
+        <div id="statGold" class="stat-value gold" style="font-size:20px;">—</div>
+        <div id="statGoldSub" class="muted" style="font-size:11px;margin-top:2px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="ابحث باسم المحل أو صاحب المحل أو رقم الهاتف..." />
+        <select id="statusFilter">
+          <option value="ALL">جميع الحالات</option>
+          <option value="ACTIVE">النشطة فقط</option>
+          <option value="INACTIVE">الموقوفة / المنتهية</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>المحل وصاحبه</th>
+              <th>الهاتف</th>
+              <th>الباقة</th>
+              <th>انتهاء الاشتراك</th>
+              <th>الحالة</th>
+              <th>إجراءات سريعة</th>
+            </tr>
+          </thead>
+          <tbody id="merchantsBody">
+            <tr><td colspan="6" class="muted" style="text-align:center;">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const SUPABASE_URL = "https://zcqvlagkrkdvqascomtd.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_h6VeoSbcucUEpX8hcgaVWA_OOJP566a";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let allMerchants = [];
+
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    const loginError = document.getElementById("loginError");
+    const merchantsBody = document.getElementById("merchantsBody");
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function planLabel(p) {
+      if (p === "MONTHLY") return "شهري";
+      if (p === "YEARLY") return "سنوي";
+      return "تجريبي";
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "—";
+      return new Date(iso).toISOString().slice(0, 10);
+    }
+
+    function daysLeft(iso) {
+      if (!iso) return 0;
+      const diff = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
+      return diff < 0 ? 0 : diff;
+    }
+
+    function hasAccess(m) {
+      if (m.role === "ADMIN") return true;
+      return Boolean(m.is_active) && new Date(m.subscription_ends_at).getTime() > Date.now();
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filter = document.getElementById("statusFilter").value;
+
+      const filtered = allMerchants.filter((m) => {
+        const hay = `${m.shop_name || ""} ${m.owner_name || ""} ${m.phone || ""}`.toLowerCase();
+        if (q && !hay.includes(q)) return false;
+        const ok = hasAccess(m);
+        if (filter === "ACTIVE" && !ok) return false;
+        if (filter === "INACTIVE" && ok) return false;
+        return true;
+      });
+
+      document.getElementById("statTotal").textContent = allMerchants.length;
+      document.getElementById("statActive").textContent = allMerchants.filter(hasAccess).length;
+      document.getElementById("statExpired").textContent = allMerchants.filter((m) => !hasAccess(m)).length;
+
+      if (!filtered.length) {
+        merchantsBody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;">لا توجد نتائج مطابقة.</td></tr>';
+        return;
+      }
+
+      merchantsBody.innerHTML = filtered.map((m) => {
+        const ok = hasAccess(m);
+        const left = daysLeft(m.subscription_ends_at);
+        const isAdmin = m.role === "ADMIN";
+        const statusBadge = isAdmin
+          ? '<span class="badge badge-gold">مدير (ADMIN)</span>'
+          : ok
+          ? '<span class="badge badge-ok">نشط</span>'
+          : !m.is_active
+          ? '<span class="badge badge-danger">موقوف</span>'
+          : '<span class="badge badge-danger">منتهي</span>';
+
+        const actions = isAdmin
+          ? '<span class="muted" style="font-size:12px;">حساب الإدارة</span>'
+          : `
+            <div class="actions">
+              <button class="btn btn-sm ${m.is_active ? "btn-danger" : "btn-ok"}" onclick="toggleActive('${m.id}', ${!m.is_active})">
+                ${m.is_active ? "إيقاف" : "تفعيل"}
+              </button>
+              <button class="btn btn-sm btn-outline" onclick="extendSub('${m.id}', 30, 'MONTHLY')">+30 يوم</button>
+              <button class="btn btn-sm btn-gold" onclick="extendSub('${m.id}', 365, 'YEARLY')">+365 يوم</button>
+            </div>`;
+
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;">${m.shop_name || "محل بدون اسم"}</div>
+              <div class="muted" style="font-size:12px;">${m.owner_name || "—"}</div>
+            </td>
+            <td dir="ltr">${m.phone || "—"}</td>
+            <td><span class="badge badge-gold">${planLabel(m.subscription_plan)}</span></td>
+            <td>
+              <div>${formatDate(m.subscription_ends_at)}</div>
+              <div class="muted" style="font-size:11px;">${left > 0 ? `متبقي ${left} يوم` : "منتهي"}</div>
+            </td>
+            <td>${statusBadge}</td>
+            <td>${actions}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function loadData() {
+      const [{ data: merchants, error: mErr }, { data: rate }] = await Promise.all([
+        sb.from("merchants")
+          .select("id, shop_name, owner_name, phone, role, is_active, subscription_plan, subscription_ends_at, created_at")
+          .order("created_at", { ascending: false }),
+        sb.from("market_rates")
+          .select("xau_usd, usd_to_mru, base_22k_mru, updated_at")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      if (mErr) {
+        showToast("خطأ في تحميل المحلات: " + mErr.message);
+        return;
+      }
+      allMerchants = merchants || [];
+      renderTable();
+
+      if (rate) {
+        const mru = Number(rate.base_22k_mru);
+        document.getElementById("statGold").textContent = `${mru.toLocaleString("en-US", { maximumFractionDigits: 2 })} MRU`;
+        document.getElementById("statGoldSub").textContent =
+          `قديمة: ${(mru * 10).toLocaleString("en-US", { maximumFractionDigits: 0 })} MRO • الأونصة $${rate.xau_usd}`;
+      }
+    }
+
+    window.toggleActive = async (id, nextActive) => {
+      const { error } = await sb.from("merchants").update({ is_active: nextActive }).eq("id", id);
+      if (error) return showToast("فشل التحديث: " + error.message);
+      showToast(nextActive ? "تم تفعيل المحل بنجاح" : "تم إيقاف المحل بنجاح");
+      await loadData();
+    };
+
+    window.extendSub = async (id, days, plan) => {
+      const m = allMerchants.find((x) => x.id === id);
+      if (!m) return;
+      const base = new Date(m.subscription_ends_at).getTime() > Date.now()
+        ? new Date(m.subscription_ends_at)
+        : new Date();
+      base.setDate(base.getDate() + days);
+
+      const { error } = await sb.from("merchants").update({
+        is_active: true,
+        subscription_plan: plan,
+        subscription_ends_at: base.toISOString(),
+      }).eq("id", id);
+
+      if (error) return showToast("فشل التجديد: " + error.message);
+      showToast(`تم تجديد الاشتراك (+${days} يوم) بنجاح`);
+      await loadData();
+    };
+
+    async function checkSession() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        loginView.classList.remove("hidden");
+        appView.classList.add("hidden");
+        return;
+      }
+      const { data: me, error } = await sb
+        .from("merchants")
+        .select("role")
+        .eq("id", session.user.id)
+        .maybeSingle();
+
+      if (error || !me || me.role !== "ADMIN") {
+        await sb.auth.signOut();
+        loginError.textContent = "هذا الحساب لا يملك صلاحية مدير (ADMIN).";
+        loginError.classList.remove("hidden");
+        loginView.classList.remove("hidden");
+        appView.classList.add("hidden");
+        return;
+      }
+
+      document.getElementById("adminEmailLabel").textContent = session.user.email;
+      loginView.classList.add("hidden");
+      appView.classList.remove("hidden");
+      await loadData();
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.classList.add("hidden");
+      const btn = document.getElementById("loginBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق...";
+      try {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          loginError.textContent = "بيانات الدخول غير صحيحة: " + error.message;
+          loginError.classList.remove("hidden");
+        } else {
+          await checkSession();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تسجيل الدخول";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await sb.auth.signOut();
+      await checkSession();
+    });
+
+    document.getElementById("reloadBtn").addEventListener("click", loadData);
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    document.getElementById("statusFilter").addEventListener("change", renderTable);
+
+    document.getElementById("refreshRateBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("refreshRateBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري التحديث...";
+      try {
+        const { error } = await sb.functions.invoke("fetch-market-rates");
+        if (error) showToast("تعذّر تحديث السعر: " + error.message);
+        else {
+          showToast("تم تحديث السعر العالمي بنجاح");
+          await loadData();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تحديث سعر الذهب الآن";
+      }
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>
