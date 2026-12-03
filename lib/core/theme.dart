@@ -1,7 +1,10 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 
 /// هوية التطبيق: ذهبي على خلفية بيضاء دافئة (حسب التصميم المعتمد).
 class AppColors {
+  static const fontFamily = 'Cairo';
   static const gold = Color(0xFFD4AF37);
   static const goldText = Color(0xFF8A6A00); // ذهبي أغمق للنصوص (تباين كافٍ)
   static const background = Color(0xFFFAF8F3);
@@ -19,6 +22,70 @@ class AppColors {
   static const darkMuted = Color(0xFFA8A295);
 }
 
+TextTheme _buildTextTheme(Color primary, Color secondary) {
+  const features = [FontFeature.tabularFigures()];
+  return TextTheme(
+    displayLarge: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 36,
+      fontWeight: FontWeight.w800,
+      color: primary,
+      fontFeatures: features,
+    ),
+    headlineMedium: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 24,
+      fontWeight: FontWeight.w700,
+      color: primary,
+      fontFeatures: features,
+    ),
+    titleLarge: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+      color: primary,
+      fontFeatures: features,
+    ),
+    titleMedium: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      color: primary,
+      fontFeatures: features,
+    ),
+    bodyLarge: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+      height: 1.45,
+      color: primary,
+      fontFeatures: features,
+    ),
+    bodyMedium: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      height: 1.45,
+      color: primary,
+      fontFeatures: features,
+    ),
+    bodySmall: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      color: secondary,
+      fontFeatures: features,
+    ),
+    labelLarge: TextStyle(
+      fontFamily: AppColors.fontFamily,
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+      color: primary,
+      fontFeatures: features,
+    ),
+  );
+}
+
 ThemeData buildLightTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.gold,
@@ -29,6 +96,8 @@ ThemeData buildLightTheme() {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: AppColors.fontFamily,
+    textTheme: _buildTextTheme(AppColors.ink, AppColors.muted),
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
@@ -36,8 +105,9 @@ ThemeData buildLightTheme() {
       foregroundColor: AppColors.ink,
       elevation: 0,
       titleTextStyle: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
+        fontFamily: AppColors.fontFamily,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
         color: AppColors.ink,
       ),
     ),
@@ -77,6 +147,8 @@ ThemeData buildDarkTheme() {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: AppColors.fontFamily,
+    textTheme: _buildTextTheme(AppColors.darkInk, AppColors.darkMuted),
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.darkBackground,
     appBarTheme: const AppBarTheme(
@@ -84,8 +156,9 @@ ThemeData buildDarkTheme() {
       foregroundColor: AppColors.darkInk,
       elevation: 0,
       titleTextStyle: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
+        fontFamily: AppColors.fontFamily,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
         color: AppColors.darkInk,
       ),
     ),

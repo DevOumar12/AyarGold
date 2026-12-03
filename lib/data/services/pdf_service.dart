@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/currency.dart';
@@ -21,9 +21,12 @@ class PdfService {
 
   Future<pw.ThemeData> _buildArabicTheme() async {
     try {
-      final regular = await PdfGoogleFonts.cairoRegular();
-      final bold = await PdfGoogleFonts.cairoBold();
-      return pw.ThemeData.withFont(base: regular, bold: bold);
+      final regData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
+      final boldData = await rootBundle.load('assets/fonts/Cairo-Bold.ttf');
+      return pw.ThemeData.withFont(
+        base: pw.Font.ttf(regData),
+        bold: pw.Font.ttf(boldData),
+      );
     } catch (_) {
       return pw.ThemeData.base();
     }
