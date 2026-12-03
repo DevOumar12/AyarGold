@@ -10,6 +10,7 @@ import 'presentation/batches_screen.dart';
 import 'presentation/debts_screen.dart';
 import 'presentation/quick_buy_screen.dart';
 import 'presentation/settings_screen.dart';
+import 'presentation/subscription_locked_screen.dart';
 
 class GoldAyarApp extends ConsumerWidget {
   const GoldAyarApp({super.key});
@@ -52,6 +53,13 @@ class AuthGate extends ConsumerWidget {
 
     if (sessionUser == null) {
       return const LoginScreen();
+    }
+
+    // التحقق من صلاحية اشتراك المحل (مع السماح بالعمل Offline عند انقطاع الشبكة)
+    final subAsync = ref.watch(mySubscriptionProvider);
+    final sub = subAsync.valueOrNull;
+    if (sub != null && !sub.hasAccess) {
+      return SubscriptionLockedScreen(subscription: sub);
     }
 
     // تفعيل المزامنة التلقائية وجلب آخر سعر سوق فور الدخول

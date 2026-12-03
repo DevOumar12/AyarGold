@@ -7,6 +7,7 @@ import '../core/currency.dart';
 import '../core/providers.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
+import 'admin/admin_panel_screen.dart';
 
 /// شاشة الإعدادات الشاملة (FR-UI-06):
 /// بيانات المحل، العملة MRO/MRU، مصدر التسعير API/يدوي، الوضع الداكن، البصمة، والمزامنة.
@@ -205,6 +206,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final isDark = ref.watch(isDarkModeProvider);
     final base22Mru = ref.watch(base22MruProvider);
     final rateAsync = ref.watch(latestMarketRateProvider);
+    final sub = ref.watch(mySubscriptionProvider).valueOrNull;
     final currentUser = ref.read(authRepositoryProvider).currentUser;
 
     final fmt = NumberFormat('#,##0.00', 'en_US');
@@ -480,6 +482,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ),
                   if (currentUser != null) ...[
+                    if (sub != null) ...[
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.verified_user_outlined,
+                            color: AppColors.gold),
+                        title: Text(
+                          sub.isAdmin
+                              ? 'حساب مدير النظام (ADMIN)'
+                              : 'اشتراك المحل: ${sub.planLabel}',
+                        ),
+                        subtitle: Text(
+                          sub.isAdmin
+                              ? 'صلاحية كاملة لإدارة جميع المحلات'
+                              : 'متبقي ${sub.daysRemaining} يوم',
+                        ),
+                      ),
+                    ],
+                    if (sub?.isAdmin == true) ...[
+                      const SizedBox(height: 6),
+                      FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AdminPanelScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.admin_panel_settings_outlined),
+                        label: const Text('لوحة إدارة المحلات والاشتراكات'),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     TextButton.icon(
                       onPressed: () async {

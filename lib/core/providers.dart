@@ -7,6 +7,7 @@ import '../data/repositories/auth_repository.dart';
 import '../data/services/biometric_service.dart';
 import '../data/services/market_rate_service.dart';
 import '../data/services/secure_storage_service.dart';
+import '../data/services/subscription_service.dart';
 import '../data/services/sync_service.dart';
 import 'currency.dart';
 
@@ -76,4 +77,15 @@ final syncServiceProvider = Provider<SyncService>((ref) {
   service.startAutoSync();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// خدمة الاشتراكات وصلاحيات المدير.
+final subscriptionServiceProvider = Provider<SubscriptionService>(
+  (ref) => const SubscriptionService(),
+);
+
+/// حالة اشتراك التاجر الحالي (تتجدد تلقائياً مع تغيّر الجلسة).
+final mySubscriptionProvider = FutureProvider<MerchantSubscription?>((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(subscriptionServiceProvider).fetchMySubscription();
 });
