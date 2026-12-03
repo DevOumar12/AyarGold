@@ -49,3 +49,4 @@ app.*.map.json
 
 # Supabase local secrets (never commit)
 supabase/.env
+supabase/.temp/
