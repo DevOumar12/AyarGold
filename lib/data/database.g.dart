@@ -1,0 +1,2867 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'database.dart';
+
+// ignore_for_file: type=lint
+class $CustomersTable extends Customers
+    with TableInfo<$CustomersTable, Customer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _fullNameMeta =
+      const VerificationMeta('fullName');
+  @override
+  late final GeneratedColumn<String> fullName = GeneratedColumn<String>(
+      'full_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+      'phone', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> balanceMru =
+      GeneratedColumn<String>('balance_mru', aliasedName, false,
+              type: DriftSqlType.string,
+              requiredDuringInsert: false,
+              defaultValue: const Constant('0'))
+          .withConverter<Decimal>($CustomersTable.$converterbalanceMru);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, fullName, phone, balanceMru, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'customers';
+  @override
+  VerificationContext validateIntegrity(Insertable<Customer> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('full_name')) {
+      context.handle(_fullNameMeta,
+          fullName.isAcceptableOrUnknown(data['full_name']!, _fullNameMeta));
+    } else if (isInserting) {
+      context.missing(_fullNameMeta);
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+          _phoneMeta, phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Customer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Customer(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      fullName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}full_name'])!,
+      phone: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}phone']),
+      balanceMru: $CustomersTable.$converterbalanceMru.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}balance_mru'])!),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $CustomersTable createAlias(String alias) {
+    return $CustomersTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converterbalanceMru =
+      const DecimalConverter();
+}
+
+class Customer extends DataClass implements Insertable<Customer> {
+  final String id;
+  final String fullName;
+  final String? phone;
+  final Decimal balanceMru;
+  final DateTime updatedAt;
+  const Customer(
+      {required this.id,
+      required this.fullName,
+      this.phone,
+      required this.balanceMru,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['full_name'] = Variable<String>(fullName);
+    if (!nullToAbsent || phone != null) {
+      map['phone'] = Variable<String>(phone);
+    }
+    {
+      map['balance_mru'] = Variable<String>(
+          $CustomersTable.$converterbalanceMru.toSql(balanceMru));
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  CustomersCompanion toCompanion(bool nullToAbsent) {
+    return CustomersCompanion(
+      id: Value(id),
+      fullName: Value(fullName),
+      phone:
+          phone == null && nullToAbsent ? const Value.absent() : Value(phone),
+      balanceMru: Value(balanceMru),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory Customer.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Customer(
+      id: serializer.fromJson<String>(json['id']),
+      fullName: serializer.fromJson<String>(json['fullName']),
+      phone: serializer.fromJson<String?>(json['phone']),
+      balanceMru: serializer.fromJson<Decimal>(json['balanceMru']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'fullName': serializer.toJson<String>(fullName),
+      'phone': serializer.toJson<String?>(phone),
+      'balanceMru': serializer.toJson<Decimal>(balanceMru),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  Customer copyWith(
+          {String? id,
+          String? fullName,
+          Value<String?> phone = const Value.absent(),
+          Decimal? balanceMru,
+          DateTime? updatedAt}) =>
+      Customer(
+        id: id ?? this.id,
+        fullName: fullName ?? this.fullName,
+        phone: phone.present ? phone.value : this.phone,
+        balanceMru: balanceMru ?? this.balanceMru,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  Customer copyWithCompanion(CustomersCompanion data) {
+    return Customer(
+      id: data.id.present ? data.id.value : this.id,
+      fullName: data.fullName.present ? data.fullName.value : this.fullName,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      balanceMru:
+          data.balanceMru.present ? data.balanceMru.value : this.balanceMru,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Customer(')
+          ..write('id: $id, ')
+          ..write('fullName: $fullName, ')
+          ..write('phone: $phone, ')
+          ..write('balanceMru: $balanceMru, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, fullName, phone, balanceMru, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Customer &&
+          other.id == this.id &&
+          other.fullName == this.fullName &&
+          other.phone == this.phone &&
+          other.balanceMru == this.balanceMru &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CustomersCompanion extends UpdateCompanion<Customer> {
+  final Value<String> id;
+  final Value<String> fullName;
+  final Value<String?> phone;
+  final Value<Decimal> balanceMru;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const CustomersCompanion({
+    this.id = const Value.absent(),
+    this.fullName = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.balanceMru = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomersCompanion.insert({
+    required String id,
+    required String fullName,
+    this.phone = const Value.absent(),
+    this.balanceMru = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        fullName = Value(fullName),
+        updatedAt = Value(updatedAt);
+  static Insertable<Customer> custom({
+    Expression<String>? id,
+    Expression<String>? fullName,
+    Expression<String>? phone,
+    Expression<String>? balanceMru,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (fullName != null) 'full_name': fullName,
+      if (phone != null) 'phone': phone,
+      if (balanceMru != null) 'balance_mru': balanceMru,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomersCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? fullName,
+      Value<String?>? phone,
+      Value<Decimal>? balanceMru,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return CustomersCompanion(
+      id: id ?? this.id,
+      fullName: fullName ?? this.fullName,
+      phone: phone ?? this.phone,
+      balanceMru: balanceMru ?? this.balanceMru,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (fullName.present) {
+      map['full_name'] = Variable<String>(fullName.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (balanceMru.present) {
+      map['balance_mru'] = Variable<String>(
+          $CustomersTable.$converterbalanceMru.toSql(balanceMru.value));
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomersCompanion(')
+          ..write('id: $id, ')
+          ..write('fullName: $fullName, ')
+          ..write('phone: $phone, ')
+          ..write('balanceMru: $balanceMru, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GoldBatchesTable extends GoldBatches
+    with TableInfo<$GoldBatchesTable, GoldBatche> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GoldBatchesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> targetGrams =
+      GeneratedColumn<String>('target_grams', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($GoldBatchesTable.$convertertargetGrams);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> salePriceMru =
+      GeneratedColumn<String>('sale_price_mru', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<Decimal?>($GoldBatchesTable.$convertersalePriceMrun);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('OPEN'));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, name, targetGrams, salePriceMru, status, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'gold_batches';
+  @override
+  VerificationContext validateIntegrity(Insertable<GoldBatche> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GoldBatche map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GoldBatche(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      targetGrams: $GoldBatchesTable.$convertertargetGrams.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}target_grams'])!),
+      salePriceMru: $GoldBatchesTable.$convertersalePriceMrun.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}sale_price_mru'])),
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $GoldBatchesTable createAlias(String alias) {
+    return $GoldBatchesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $convertertargetGrams =
+      const DecimalConverter();
+  static TypeConverter<Decimal, String> $convertersalePriceMru =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $convertersalePriceMrun =
+      NullAwareTypeConverter.wrap($convertersalePriceMru);
+}
+
+class GoldBatche extends DataClass implements Insertable<GoldBatche> {
+  final String id;
+  final String name;
+  final Decimal targetGrams;
+  final Decimal? salePriceMru;
+  final String status;
+  final DateTime createdAt;
+  const GoldBatche(
+      {required this.id,
+      required this.name,
+      required this.targetGrams,
+      this.salePriceMru,
+      required this.status,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['target_grams'] = Variable<String>(
+          $GoldBatchesTable.$convertertargetGrams.toSql(targetGrams));
+    }
+    if (!nullToAbsent || salePriceMru != null) {
+      map['sale_price_mru'] = Variable<String>(
+          $GoldBatchesTable.$convertersalePriceMrun.toSql(salePriceMru));
+    }
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  GoldBatchesCompanion toCompanion(bool nullToAbsent) {
+    return GoldBatchesCompanion(
+      id: Value(id),
+      name: Value(name),
+      targetGrams: Value(targetGrams),
+      salePriceMru: salePriceMru == null && nullToAbsent
+          ? const Value.absent()
+          : Value(salePriceMru),
+      status: Value(status),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory GoldBatche.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GoldBatche(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      targetGrams: serializer.fromJson<Decimal>(json['targetGrams']),
+      salePriceMru: serializer.fromJson<Decimal?>(json['salePriceMru']),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'targetGrams': serializer.toJson<Decimal>(targetGrams),
+      'salePriceMru': serializer.toJson<Decimal?>(salePriceMru),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  GoldBatche copyWith(
+          {String? id,
+          String? name,
+          Decimal? targetGrams,
+          Value<Decimal?> salePriceMru = const Value.absent(),
+          String? status,
+          DateTime? createdAt}) =>
+      GoldBatche(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        targetGrams: targetGrams ?? this.targetGrams,
+        salePriceMru:
+            salePriceMru.present ? salePriceMru.value : this.salePriceMru,
+        status: status ?? this.status,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  GoldBatche copyWithCompanion(GoldBatchesCompanion data) {
+    return GoldBatche(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      targetGrams:
+          data.targetGrams.present ? data.targetGrams.value : this.targetGrams,
+      salePriceMru: data.salePriceMru.present
+          ? data.salePriceMru.value
+          : this.salePriceMru,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoldBatche(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('targetGrams: $targetGrams, ')
+          ..write('salePriceMru: $salePriceMru, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, targetGrams, salePriceMru, status, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GoldBatche &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.targetGrams == this.targetGrams &&
+          other.salePriceMru == this.salePriceMru &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt);
+}
+
+class GoldBatchesCompanion extends UpdateCompanion<GoldBatche> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<Decimal> targetGrams;
+  final Value<Decimal?> salePriceMru;
+  final Value<String> status;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const GoldBatchesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.targetGrams = const Value.absent(),
+    this.salePriceMru = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GoldBatchesCompanion.insert({
+    required String id,
+    required String name,
+    required Decimal targetGrams,
+    this.salePriceMru = const Value.absent(),
+    this.status = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        name = Value(name),
+        targetGrams = Value(targetGrams),
+        createdAt = Value(createdAt);
+  static Insertable<GoldBatche> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? targetGrams,
+    Expression<String>? salePriceMru,
+    Expression<String>? status,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (targetGrams != null) 'target_grams': targetGrams,
+      if (salePriceMru != null) 'sale_price_mru': salePriceMru,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GoldBatchesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<Decimal>? targetGrams,
+      Value<Decimal?>? salePriceMru,
+      Value<String>? status,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return GoldBatchesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      targetGrams: targetGrams ?? this.targetGrams,
+      salePriceMru: salePriceMru ?? this.salePriceMru,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (targetGrams.present) {
+      map['target_grams'] = Variable<String>(
+          $GoldBatchesTable.$convertertargetGrams.toSql(targetGrams.value));
+    }
+    if (salePriceMru.present) {
+      map['sale_price_mru'] = Variable<String>(
+          $GoldBatchesTable.$convertersalePriceMrun.toSql(salePriceMru.value));
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoldBatchesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('targetGrams: $targetGrams, ')
+          ..write('salePriceMru: $salePriceMru, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TransactionsTable extends Transactions
+    with TableInfo<$TransactionsTable, GoldTransaction> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _batchIdMeta =
+      const VerificationMeta('batchId');
+  @override
+  late final GeneratedColumn<String> batchId = GeneratedColumn<String>(
+      'batch_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES gold_batches (id)'));
+  static const VerificationMeta _customerIdMeta =
+      const VerificationMeta('customerId');
+  @override
+  late final GeneratedColumn<String> customerId = GeneratedColumn<String>(
+      'customer_id', aliasedName, true,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES customers (id)'));
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> weightGrams =
+      GeneratedColumn<String>('weight_grams', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($TransactionsTable.$converterweightGrams);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> measuredKarat =
+      GeneratedColumn<String>('measured_karat', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($TransactionsTable.$convertermeasuredKarat);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> base22Mru =
+      GeneratedColumn<String>('base22_mru', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($TransactionsTable.$converterbase22Mru);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> totalMru =
+      GeneratedColumn<String>('total_mru', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($TransactionsTable.$convertertotalMru);
+  static const VerificationMeta _syncStatusMeta =
+      const VerificationMeta('syncStatus');
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+      'sync_status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('PENDING'));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        batchId,
+        customerId,
+        type,
+        weightGrams,
+        measuredKarat,
+        base22Mru,
+        totalMru,
+        syncStatus,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transactions';
+  @override
+  VerificationContext validateIntegrity(Insertable<GoldTransaction> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('batch_id')) {
+      context.handle(_batchIdMeta,
+          batchId.isAcceptableOrUnknown(data['batch_id']!, _batchIdMeta));
+    } else if (isInserting) {
+      context.missing(_batchIdMeta);
+    }
+    if (data.containsKey('customer_id')) {
+      context.handle(
+          _customerIdMeta,
+          customerId.isAcceptableOrUnknown(
+              data['customer_id']!, _customerIdMeta));
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+          _syncStatusMeta,
+          syncStatus.isAcceptableOrUnknown(
+              data['sync_status']!, _syncStatusMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GoldTransaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GoldTransaction(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      batchId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}batch_id'])!,
+      customerId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}customer_id']),
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      weightGrams: $TransactionsTable.$converterweightGrams.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}weight_grams'])!),
+      measuredKarat: $TransactionsTable.$convertermeasuredKarat.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}measured_karat'])!),
+      base22Mru: $TransactionsTable.$converterbase22Mru.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}base22_mru'])!),
+      totalMru: $TransactionsTable.$convertertotalMru.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}total_mru'])!),
+      syncStatus: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_status'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $TransactionsTable createAlias(String alias) {
+    return $TransactionsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converterweightGrams =
+      const DecimalConverter();
+  static TypeConverter<Decimal, String> $convertermeasuredKarat =
+      const DecimalConverter();
+  static TypeConverter<Decimal, String> $converterbase22Mru =
+      const DecimalConverter();
+  static TypeConverter<Decimal, String> $convertertotalMru =
+      const DecimalConverter();
+}
+
+class GoldTransaction extends DataClass implements Insertable<GoldTransaction> {
+  final String id;
+  final String batchId;
+  final String? customerId;
+  final String type;
+  final Decimal weightGrams;
+  final Decimal measuredKarat;
+  final Decimal base22Mru;
+  final Decimal totalMru;
+  final String syncStatus;
+  final DateTime createdAt;
+  const GoldTransaction(
+      {required this.id,
+      required this.batchId,
+      this.customerId,
+      required this.type,
+      required this.weightGrams,
+      required this.measuredKarat,
+      required this.base22Mru,
+      required this.totalMru,
+      required this.syncStatus,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['batch_id'] = Variable<String>(batchId);
+    if (!nullToAbsent || customerId != null) {
+      map['customer_id'] = Variable<String>(customerId);
+    }
+    map['type'] = Variable<String>(type);
+    {
+      map['weight_grams'] = Variable<String>(
+          $TransactionsTable.$converterweightGrams.toSql(weightGrams));
+    }
+    {
+      map['measured_karat'] = Variable<String>(
+          $TransactionsTable.$convertermeasuredKarat.toSql(measuredKarat));
+    }
+    {
+      map['base22_mru'] = Variable<String>(
+          $TransactionsTable.$converterbase22Mru.toSql(base22Mru));
+    }
+    {
+      map['total_mru'] = Variable<String>(
+          $TransactionsTable.$convertertotalMru.toSql(totalMru));
+    }
+    map['sync_status'] = Variable<String>(syncStatus);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  TransactionsCompanion toCompanion(bool nullToAbsent) {
+    return TransactionsCompanion(
+      id: Value(id),
+      batchId: Value(batchId),
+      customerId: customerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customerId),
+      type: Value(type),
+      weightGrams: Value(weightGrams),
+      measuredKarat: Value(measuredKarat),
+      base22Mru: Value(base22Mru),
+      totalMru: Value(totalMru),
+      syncStatus: Value(syncStatus),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory GoldTransaction.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GoldTransaction(
+      id: serializer.fromJson<String>(json['id']),
+      batchId: serializer.fromJson<String>(json['batchId']),
+      customerId: serializer.fromJson<String?>(json['customerId']),
+      type: serializer.fromJson<String>(json['type']),
+      weightGrams: serializer.fromJson<Decimal>(json['weightGrams']),
+      measuredKarat: serializer.fromJson<Decimal>(json['measuredKarat']),
+      base22Mru: serializer.fromJson<Decimal>(json['base22Mru']),
+      totalMru: serializer.fromJson<Decimal>(json['totalMru']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'batchId': serializer.toJson<String>(batchId),
+      'customerId': serializer.toJson<String?>(customerId),
+      'type': serializer.toJson<String>(type),
+      'weightGrams': serializer.toJson<Decimal>(weightGrams),
+      'measuredKarat': serializer.toJson<Decimal>(measuredKarat),
+      'base22Mru': serializer.toJson<Decimal>(base22Mru),
+      'totalMru': serializer.toJson<Decimal>(totalMru),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  GoldTransaction copyWith(
+          {String? id,
+          String? batchId,
+          Value<String?> customerId = const Value.absent(),
+          String? type,
+          Decimal? weightGrams,
+          Decimal? measuredKarat,
+          Decimal? base22Mru,
+          Decimal? totalMru,
+          String? syncStatus,
+          DateTime? createdAt}) =>
+      GoldTransaction(
+        id: id ?? this.id,
+        batchId: batchId ?? this.batchId,
+        customerId: customerId.present ? customerId.value : this.customerId,
+        type: type ?? this.type,
+        weightGrams: weightGrams ?? this.weightGrams,
+        measuredKarat: measuredKarat ?? this.measuredKarat,
+        base22Mru: base22Mru ?? this.base22Mru,
+        totalMru: totalMru ?? this.totalMru,
+        syncStatus: syncStatus ?? this.syncStatus,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  GoldTransaction copyWithCompanion(TransactionsCompanion data) {
+    return GoldTransaction(
+      id: data.id.present ? data.id.value : this.id,
+      batchId: data.batchId.present ? data.batchId.value : this.batchId,
+      customerId:
+          data.customerId.present ? data.customerId.value : this.customerId,
+      type: data.type.present ? data.type.value : this.type,
+      weightGrams:
+          data.weightGrams.present ? data.weightGrams.value : this.weightGrams,
+      measuredKarat: data.measuredKarat.present
+          ? data.measuredKarat.value
+          : this.measuredKarat,
+      base22Mru: data.base22Mru.present ? data.base22Mru.value : this.base22Mru,
+      totalMru: data.totalMru.present ? data.totalMru.value : this.totalMru,
+      syncStatus:
+          data.syncStatus.present ? data.syncStatus.value : this.syncStatus,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoldTransaction(')
+          ..write('id: $id, ')
+          ..write('batchId: $batchId, ')
+          ..write('customerId: $customerId, ')
+          ..write('type: $type, ')
+          ..write('weightGrams: $weightGrams, ')
+          ..write('measuredKarat: $measuredKarat, ')
+          ..write('base22Mru: $base22Mru, ')
+          ..write('totalMru: $totalMru, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, batchId, customerId, type, weightGrams,
+      measuredKarat, base22Mru, totalMru, syncStatus, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GoldTransaction &&
+          other.id == this.id &&
+          other.batchId == this.batchId &&
+          other.customerId == this.customerId &&
+          other.type == this.type &&
+          other.weightGrams == this.weightGrams &&
+          other.measuredKarat == this.measuredKarat &&
+          other.base22Mru == this.base22Mru &&
+          other.totalMru == this.totalMru &&
+          other.syncStatus == this.syncStatus &&
+          other.createdAt == this.createdAt);
+}
+
+class TransactionsCompanion extends UpdateCompanion<GoldTransaction> {
+  final Value<String> id;
+  final Value<String> batchId;
+  final Value<String?> customerId;
+  final Value<String> type;
+  final Value<Decimal> weightGrams;
+  final Value<Decimal> measuredKarat;
+  final Value<Decimal> base22Mru;
+  final Value<Decimal> totalMru;
+  final Value<String> syncStatus;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const TransactionsCompanion({
+    this.id = const Value.absent(),
+    this.batchId = const Value.absent(),
+    this.customerId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.weightGrams = const Value.absent(),
+    this.measuredKarat = const Value.absent(),
+    this.base22Mru = const Value.absent(),
+    this.totalMru = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransactionsCompanion.insert({
+    required String id,
+    required String batchId,
+    this.customerId = const Value.absent(),
+    required String type,
+    required Decimal weightGrams,
+    required Decimal measuredKarat,
+    required Decimal base22Mru,
+    required Decimal totalMru,
+    this.syncStatus = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        batchId = Value(batchId),
+        type = Value(type),
+        weightGrams = Value(weightGrams),
+        measuredKarat = Value(measuredKarat),
+        base22Mru = Value(base22Mru),
+        totalMru = Value(totalMru),
+        createdAt = Value(createdAt);
+  static Insertable<GoldTransaction> custom({
+    Expression<String>? id,
+    Expression<String>? batchId,
+    Expression<String>? customerId,
+    Expression<String>? type,
+    Expression<String>? weightGrams,
+    Expression<String>? measuredKarat,
+    Expression<String>? base22Mru,
+    Expression<String>? totalMru,
+    Expression<String>? syncStatus,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (batchId != null) 'batch_id': batchId,
+      if (customerId != null) 'customer_id': customerId,
+      if (type != null) 'type': type,
+      if (weightGrams != null) 'weight_grams': weightGrams,
+      if (measuredKarat != null) 'measured_karat': measuredKarat,
+      if (base22Mru != null) 'base22_mru': base22Mru,
+      if (totalMru != null) 'total_mru': totalMru,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransactionsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? batchId,
+      Value<String?>? customerId,
+      Value<String>? type,
+      Value<Decimal>? weightGrams,
+      Value<Decimal>? measuredKarat,
+      Value<Decimal>? base22Mru,
+      Value<Decimal>? totalMru,
+      Value<String>? syncStatus,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return TransactionsCompanion(
+      id: id ?? this.id,
+      batchId: batchId ?? this.batchId,
+      customerId: customerId ?? this.customerId,
+      type: type ?? this.type,
+      weightGrams: weightGrams ?? this.weightGrams,
+      measuredKarat: measuredKarat ?? this.measuredKarat,
+      base22Mru: base22Mru ?? this.base22Mru,
+      totalMru: totalMru ?? this.totalMru,
+      syncStatus: syncStatus ?? this.syncStatus,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (batchId.present) {
+      map['batch_id'] = Variable<String>(batchId.value);
+    }
+    if (customerId.present) {
+      map['customer_id'] = Variable<String>(customerId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (weightGrams.present) {
+      map['weight_grams'] = Variable<String>(
+          $TransactionsTable.$converterweightGrams.toSql(weightGrams.value));
+    }
+    if (measuredKarat.present) {
+      map['measured_karat'] = Variable<String>($TransactionsTable
+          .$convertermeasuredKarat
+          .toSql(measuredKarat.value));
+    }
+    if (base22Mru.present) {
+      map['base22_mru'] = Variable<String>(
+          $TransactionsTable.$converterbase22Mru.toSql(base22Mru.value));
+    }
+    if (totalMru.present) {
+      map['total_mru'] = Variable<String>(
+          $TransactionsTable.$convertertotalMru.toSql(totalMru.value));
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionsCompanion(')
+          ..write('id: $id, ')
+          ..write('batchId: $batchId, ')
+          ..write('customerId: $customerId, ')
+          ..write('type: $type, ')
+          ..write('weightGrams: $weightGrams, ')
+          ..write('measuredKarat: $measuredKarat, ')
+          ..write('base22Mru: $base22Mru, ')
+          ..write('totalMru: $totalMru, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PaymentSplitsTable extends PaymentSplits
+    with TableInfo<$PaymentSplitsTable, PaymentSplit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PaymentSplitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _transactionIdMeta =
+      const VerificationMeta('transactionId');
+  @override
+  late final GeneratedColumn<String> transactionId = GeneratedColumn<String>(
+      'transaction_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES transactions (id)'));
+  static const VerificationMeta _methodMeta = const VerificationMeta('method');
+  @override
+  late final GeneratedColumn<String> method = GeneratedColumn<String>(
+      'method', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> amountMru =
+      GeneratedColumn<String>('amount_mru', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($PaymentSplitsTable.$converteramountMru);
+  static const VerificationMeta _receiptPathMeta =
+      const VerificationMeta('receiptPath');
+  @override
+  late final GeneratedColumn<String> receiptPath = GeneratedColumn<String>(
+      'receipt_path', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, transactionId, method, amountMru, receiptPath];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'payment_splits';
+  @override
+  VerificationContext validateIntegrity(Insertable<PaymentSplit> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+          _transactionIdMeta,
+          transactionId.isAcceptableOrUnknown(
+              data['transaction_id']!, _transactionIdMeta));
+    } else if (isInserting) {
+      context.missing(_transactionIdMeta);
+    }
+    if (data.containsKey('method')) {
+      context.handle(_methodMeta,
+          method.isAcceptableOrUnknown(data['method']!, _methodMeta));
+    } else if (isInserting) {
+      context.missing(_methodMeta);
+    }
+    if (data.containsKey('receipt_path')) {
+      context.handle(
+          _receiptPathMeta,
+          receiptPath.isAcceptableOrUnknown(
+              data['receipt_path']!, _receiptPathMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PaymentSplit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PaymentSplit(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      transactionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_id'])!,
+      method: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}method'])!,
+      amountMru: $PaymentSplitsTable.$converteramountMru.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}amount_mru'])!),
+      receiptPath: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}receipt_path']),
+    );
+  }
+
+  @override
+  $PaymentSplitsTable createAlias(String alias) {
+    return $PaymentSplitsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converteramountMru =
+      const DecimalConverter();
+}
+
+class PaymentSplit extends DataClass implements Insertable<PaymentSplit> {
+  final String id;
+  final String transactionId;
+  final String method;
+  final Decimal amountMru;
+  final String? receiptPath;
+  const PaymentSplit(
+      {required this.id,
+      required this.transactionId,
+      required this.method,
+      required this.amountMru,
+      this.receiptPath});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['transaction_id'] = Variable<String>(transactionId);
+    map['method'] = Variable<String>(method);
+    {
+      map['amount_mru'] = Variable<String>(
+          $PaymentSplitsTable.$converteramountMru.toSql(amountMru));
+    }
+    if (!nullToAbsent || receiptPath != null) {
+      map['receipt_path'] = Variable<String>(receiptPath);
+    }
+    return map;
+  }
+
+  PaymentSplitsCompanion toCompanion(bool nullToAbsent) {
+    return PaymentSplitsCompanion(
+      id: Value(id),
+      transactionId: Value(transactionId),
+      method: Value(method),
+      amountMru: Value(amountMru),
+      receiptPath: receiptPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptPath),
+    );
+  }
+
+  factory PaymentSplit.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PaymentSplit(
+      id: serializer.fromJson<String>(json['id']),
+      transactionId: serializer.fromJson<String>(json['transactionId']),
+      method: serializer.fromJson<String>(json['method']),
+      amountMru: serializer.fromJson<Decimal>(json['amountMru']),
+      receiptPath: serializer.fromJson<String?>(json['receiptPath']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'transactionId': serializer.toJson<String>(transactionId),
+      'method': serializer.toJson<String>(method),
+      'amountMru': serializer.toJson<Decimal>(amountMru),
+      'receiptPath': serializer.toJson<String?>(receiptPath),
+    };
+  }
+
+  PaymentSplit copyWith(
+          {String? id,
+          String? transactionId,
+          String? method,
+          Decimal? amountMru,
+          Value<String?> receiptPath = const Value.absent()}) =>
+      PaymentSplit(
+        id: id ?? this.id,
+        transactionId: transactionId ?? this.transactionId,
+        method: method ?? this.method,
+        amountMru: amountMru ?? this.amountMru,
+        receiptPath: receiptPath.present ? receiptPath.value : this.receiptPath,
+      );
+  PaymentSplit copyWithCompanion(PaymentSplitsCompanion data) {
+    return PaymentSplit(
+      id: data.id.present ? data.id.value : this.id,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+      method: data.method.present ? data.method.value : this.method,
+      amountMru: data.amountMru.present ? data.amountMru.value : this.amountMru,
+      receiptPath:
+          data.receiptPath.present ? data.receiptPath.value : this.receiptPath,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PaymentSplit(')
+          ..write('id: $id, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('method: $method, ')
+          ..write('amountMru: $amountMru, ')
+          ..write('receiptPath: $receiptPath')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, transactionId, method, amountMru, receiptPath);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PaymentSplit &&
+          other.id == this.id &&
+          other.transactionId == this.transactionId &&
+          other.method == this.method &&
+          other.amountMru == this.amountMru &&
+          other.receiptPath == this.receiptPath);
+}
+
+class PaymentSplitsCompanion extends UpdateCompanion<PaymentSplit> {
+  final Value<String> id;
+  final Value<String> transactionId;
+  final Value<String> method;
+  final Value<Decimal> amountMru;
+  final Value<String?> receiptPath;
+  final Value<int> rowid;
+  const PaymentSplitsCompanion({
+    this.id = const Value.absent(),
+    this.transactionId = const Value.absent(),
+    this.method = const Value.absent(),
+    this.amountMru = const Value.absent(),
+    this.receiptPath = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PaymentSplitsCompanion.insert({
+    required String id,
+    required String transactionId,
+    required String method,
+    required Decimal amountMru,
+    this.receiptPath = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        transactionId = Value(transactionId),
+        method = Value(method),
+        amountMru = Value(amountMru);
+  static Insertable<PaymentSplit> custom({
+    Expression<String>? id,
+    Expression<String>? transactionId,
+    Expression<String>? method,
+    Expression<String>? amountMru,
+    Expression<String>? receiptPath,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (transactionId != null) 'transaction_id': transactionId,
+      if (method != null) 'method': method,
+      if (amountMru != null) 'amount_mru': amountMru,
+      if (receiptPath != null) 'receipt_path': receiptPath,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PaymentSplitsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? transactionId,
+      Value<String>? method,
+      Value<Decimal>? amountMru,
+      Value<String?>? receiptPath,
+      Value<int>? rowid}) {
+    return PaymentSplitsCompanion(
+      id: id ?? this.id,
+      transactionId: transactionId ?? this.transactionId,
+      method: method ?? this.method,
+      amountMru: amountMru ?? this.amountMru,
+      receiptPath: receiptPath ?? this.receiptPath,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<String>(transactionId.value);
+    }
+    if (method.present) {
+      map['method'] = Variable<String>(method.value);
+    }
+    if (amountMru.present) {
+      map['amount_mru'] = Variable<String>(
+          $PaymentSplitsTable.$converteramountMru.toSql(amountMru.value));
+    }
+    if (receiptPath.present) {
+      map['receipt_path'] = Variable<String>(receiptPath.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PaymentSplitsCompanion(')
+          ..write('id: $id, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('method: $method, ')
+          ..write('amountMru: $amountMru, ')
+          ..write('receiptPath: $receiptPath, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+abstract class _$AppDatabase extends GeneratedDatabase {
+  _$AppDatabase(QueryExecutor e) : super(e);
+  $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $CustomersTable customers = $CustomersTable(this);
+  late final $GoldBatchesTable goldBatches = $GoldBatchesTable(this);
+  late final $TransactionsTable transactions = $TransactionsTable(this);
+  late final $PaymentSplitsTable paymentSplits = $PaymentSplitsTable(this);
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities =>
+      [customers, goldBatches, transactions, paymentSplits];
+}
+
+typedef $$CustomersTableCreateCompanionBuilder = CustomersCompanion Function({
+  required String id,
+  required String fullName,
+  Value<String?> phone,
+  Value<Decimal> balanceMru,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
+  Value<String> id,
+  Value<String> fullName,
+  Value<String?> phone,
+  Value<Decimal> balanceMru,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+final class $$CustomersTableReferences
+    extends BaseReferences<_$AppDatabase, $CustomersTable, Customer> {
+  $$CustomersTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$TransactionsTable, List<GoldTransaction>>
+      _transactionsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.transactions,
+              aliasName: 'customers__id__transactions__customer_id');
+
+  $$TransactionsTableProcessedTableManager get transactionsRefs {
+    final manager = $$TransactionsTableTableManager($_db, $_db.transactions)
+        .filter((f) => f.customerId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$CustomersTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomersTable> {
+  $$CustomersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fullName => $composableBuilder(
+      column: $table.fullName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get phone => $composableBuilder(
+      column: $table.phone, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get balanceMru =>
+      $composableBuilder(
+          column: $table.balanceMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> transactionsRefs(
+      Expression<bool> Function($$TransactionsTableFilterComposer f) f) {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.customerId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableFilterComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$CustomersTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomersTable> {
+  $$CustomersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fullName => $composableBuilder(
+      column: $table.fullName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+      column: $table.phone, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get balanceMru => $composableBuilder(
+      column: $table.balanceMru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CustomersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomersTable> {
+  $$CustomersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fullName =>
+      $composableBuilder(column: $table.fullName, builder: (column) => column);
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get balanceMru =>
+      $composableBuilder(
+          column: $table.balanceMru, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  Expression<T> transactionsRefs<T extends Object>(
+      Expression<T> Function($$TransactionsTableAnnotationComposer a) f) {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.customerId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$CustomersTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CustomersTable,
+    Customer,
+    $$CustomersTableFilterComposer,
+    $$CustomersTableOrderingComposer,
+    $$CustomersTableAnnotationComposer,
+    $$CustomersTableCreateCompanionBuilder,
+    $$CustomersTableUpdateCompanionBuilder,
+    (Customer, $$CustomersTableReferences),
+    Customer,
+    PrefetchHooks Function({bool transactionsRefs})> {
+  $$CustomersTableTableManager(_$AppDatabase db, $CustomersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> fullName = const Value.absent(),
+            Value<String?> phone = const Value.absent(),
+            Value<Decimal> balanceMru = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CustomersCompanion(
+            id: id,
+            fullName: fullName,
+            phone: phone,
+            balanceMru: balanceMru,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String fullName,
+            Value<String?> phone = const Value.absent(),
+            Value<Decimal> balanceMru = const Value.absent(),
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CustomersCompanion.insert(
+            id: id,
+            fullName: fullName,
+            phone: phone,
+            balanceMru: balanceMru,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$CustomersTable, Customer>(table),
+                    $$CustomersTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({transactionsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (transactionsRefs) db.transactions],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (transactionsRefs)
+                    await $_getPrefetchedDataByColumns<
+                            Customer,
+                            $CustomersTable,
+                            GoldTransaction,
+                            $TransactionsTable>(
+                        currentTable: table,
+                        referencedTable: $$CustomersTableReferences
+                            ._transactionsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$CustomersTableReferences(db, table, p0)
+                                .transactionsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'customer_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$CustomersTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CustomersTable,
+    Customer,
+    $$CustomersTableFilterComposer,
+    $$CustomersTableOrderingComposer,
+    $$CustomersTableAnnotationComposer,
+    $$CustomersTableCreateCompanionBuilder,
+    $$CustomersTableUpdateCompanionBuilder,
+    (Customer, $$CustomersTableReferences),
+    Customer,
+    PrefetchHooks Function({bool transactionsRefs})>;
+typedef $$GoldBatchesTableCreateCompanionBuilder = GoldBatchesCompanion
+    Function({
+  required String id,
+  required String name,
+  required Decimal targetGrams,
+  Value<Decimal?> salePriceMru,
+  Value<String> status,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$GoldBatchesTableUpdateCompanionBuilder = GoldBatchesCompanion
+    Function({
+  Value<String> id,
+  Value<String> name,
+  Value<Decimal> targetGrams,
+  Value<Decimal?> salePriceMru,
+  Value<String> status,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+final class $$GoldBatchesTableReferences
+    extends BaseReferences<_$AppDatabase, $GoldBatchesTable, GoldBatche> {
+  $$GoldBatchesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$TransactionsTable, List<GoldTransaction>>
+      _transactionsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.transactions,
+              aliasName: 'gold_batches__id__transactions__batch_id');
+
+  $$TransactionsTableProcessedTableManager get transactionsRefs {
+    final manager = $$TransactionsTableTableManager($_db, $_db.transactions)
+        .filter((f) => f.batchId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$GoldBatchesTableFilterComposer
+    extends Composer<_$AppDatabase, $GoldBatchesTable> {
+  $$GoldBatchesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get targetGrams =>
+      $composableBuilder(
+          column: $table.targetGrams,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get salePriceMru =>
+      $composableBuilder(
+          column: $table.salePriceMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> transactionsRefs(
+      Expression<bool> Function($$TransactionsTableFilterComposer f) f) {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.batchId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableFilterComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$GoldBatchesTableOrderingComposer
+    extends Composer<_$AppDatabase, $GoldBatchesTable> {
+  $$GoldBatchesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get targetGrams => $composableBuilder(
+      column: $table.targetGrams, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get salePriceMru => $composableBuilder(
+      column: $table.salePriceMru,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$GoldBatchesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GoldBatchesTable> {
+  $$GoldBatchesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get targetGrams =>
+      $composableBuilder(
+          column: $table.targetGrams, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get salePriceMru =>
+      $composableBuilder(
+          column: $table.salePriceMru, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> transactionsRefs<T extends Object>(
+      Expression<T> Function($$TransactionsTableAnnotationComposer a) f) {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.batchId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$GoldBatchesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $GoldBatchesTable,
+    GoldBatche,
+    $$GoldBatchesTableFilterComposer,
+    $$GoldBatchesTableOrderingComposer,
+    $$GoldBatchesTableAnnotationComposer,
+    $$GoldBatchesTableCreateCompanionBuilder,
+    $$GoldBatchesTableUpdateCompanionBuilder,
+    (GoldBatche, $$GoldBatchesTableReferences),
+    GoldBatche,
+    PrefetchHooks Function({bool transactionsRefs})> {
+  $$GoldBatchesTableTableManager(_$AppDatabase db, $GoldBatchesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GoldBatchesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GoldBatchesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GoldBatchesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<Decimal> targetGrams = const Value.absent(),
+            Value<Decimal?> salePriceMru = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GoldBatchesCompanion(
+            id: id,
+            name: name,
+            targetGrams: targetGrams,
+            salePriceMru: salePriceMru,
+            status: status,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String name,
+            required Decimal targetGrams,
+            Value<Decimal?> salePriceMru = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GoldBatchesCompanion.insert(
+            id: id,
+            name: name,
+            targetGrams: targetGrams,
+            salePriceMru: salePriceMru,
+            status: status,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$GoldBatchesTable, GoldBatche>(table),
+                    $$GoldBatchesTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({transactionsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (transactionsRefs) db.transactions],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (transactionsRefs)
+                    await $_getPrefetchedDataByColumns<
+                            GoldBatche,
+                            $GoldBatchesTable,
+                            GoldTransaction,
+                            $TransactionsTable>(
+                        currentTable: table,
+                        referencedTable: $$GoldBatchesTableReferences
+                            ._transactionsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$GoldBatchesTableReferences(db, table, p0)
+                                .transactionsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'batch_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$GoldBatchesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $GoldBatchesTable,
+    GoldBatche,
+    $$GoldBatchesTableFilterComposer,
+    $$GoldBatchesTableOrderingComposer,
+    $$GoldBatchesTableAnnotationComposer,
+    $$GoldBatchesTableCreateCompanionBuilder,
+    $$GoldBatchesTableUpdateCompanionBuilder,
+    (GoldBatche, $$GoldBatchesTableReferences),
+    GoldBatche,
+    PrefetchHooks Function({bool transactionsRefs})>;
+typedef $$TransactionsTableCreateCompanionBuilder = TransactionsCompanion
+    Function({
+  required String id,
+  required String batchId,
+  Value<String?> customerId,
+  required String type,
+  required Decimal weightGrams,
+  required Decimal measuredKarat,
+  required Decimal base22Mru,
+  required Decimal totalMru,
+  Value<String> syncStatus,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$TransactionsTableUpdateCompanionBuilder = TransactionsCompanion
+    Function({
+  Value<String> id,
+  Value<String> batchId,
+  Value<String?> customerId,
+  Value<String> type,
+  Value<Decimal> weightGrams,
+  Value<Decimal> measuredKarat,
+  Value<Decimal> base22Mru,
+  Value<Decimal> totalMru,
+  Value<String> syncStatus,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+final class $$TransactionsTableReferences
+    extends BaseReferences<_$AppDatabase, $TransactionsTable, GoldTransaction> {
+  $$TransactionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $GoldBatchesTable _batchIdTable(_$AppDatabase db) =>
+      db.goldBatches.createAlias('transactions__batch_id__gold_batches__id');
+
+  $$GoldBatchesTableProcessedTableManager get batchId {
+    final $_column = $_itemColumn<String>('batch_id')!;
+
+    final manager = $$GoldBatchesTableTableManager($_db, $_db.goldBatches)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_batchIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $CustomersTable _customerIdTable(_$AppDatabase db) =>
+      db.customers.createAlias('transactions__customer_id__customers__id');
+
+  $$CustomersTableProcessedTableManager? get customerId {
+    final $_column = $_itemColumn<String>('customer_id');
+    if ($_column == null) return null;
+    final manager = $$CustomersTableTableManager($_db, $_db.customers)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_customerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static MultiTypedResultKey<$PaymentSplitsTable, List<PaymentSplit>>
+      _paymentSplitsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.paymentSplits,
+              aliasName: 'transactions__id__payment_splits__transaction_id');
+
+  $$PaymentSplitsTableProcessedTableManager get paymentSplitsRefs {
+    final manager = $$PaymentSplitsTableTableManager($_db, $_db.paymentSplits)
+        .filter(
+            (f) => f.transactionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_paymentSplitsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$TransactionsTableFilterComposer
+    extends Composer<_$AppDatabase, $TransactionsTable> {
+  $$TransactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get weightGrams =>
+      $composableBuilder(
+          column: $table.weightGrams,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get measuredKarat =>
+      $composableBuilder(
+          column: $table.measuredKarat,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get base22Mru =>
+      $composableBuilder(
+          column: $table.base22Mru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get totalMru =>
+      $composableBuilder(
+          column: $table.totalMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+      column: $table.syncStatus, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  $$GoldBatchesTableFilterComposer get batchId {
+    final $$GoldBatchesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.batchId,
+        referencedTable: $db.goldBatches,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GoldBatchesTableFilterComposer(
+              $db: $db,
+              $table: $db.goldBatches,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$CustomersTableFilterComposer get customerId {
+    final $$CustomersTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.customerId,
+        referencedTable: $db.customers,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CustomersTableFilterComposer(
+              $db: $db,
+              $table: $db.customers,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  Expression<bool> paymentSplitsRefs(
+      Expression<bool> Function($$PaymentSplitsTableFilterComposer f) f) {
+    final $$PaymentSplitsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.paymentSplits,
+        getReferencedColumn: (t) => t.transactionId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$PaymentSplitsTableFilterComposer(
+              $db: $db,
+              $table: $db.paymentSplits,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$TransactionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TransactionsTable> {
+  $$TransactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get weightGrams => $composableBuilder(
+      column: $table.weightGrams, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get measuredKarat => $composableBuilder(
+      column: $table.measuredKarat,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get base22Mru => $composableBuilder(
+      column: $table.base22Mru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get totalMru => $composableBuilder(
+      column: $table.totalMru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+      column: $table.syncStatus, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  $$GoldBatchesTableOrderingComposer get batchId {
+    final $$GoldBatchesTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.batchId,
+        referencedTable: $db.goldBatches,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GoldBatchesTableOrderingComposer(
+              $db: $db,
+              $table: $db.goldBatches,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$CustomersTableOrderingComposer get customerId {
+    final $$CustomersTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.customerId,
+        referencedTable: $db.customers,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CustomersTableOrderingComposer(
+              $db: $db,
+              $table: $db.customers,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TransactionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TransactionsTable> {
+  $$TransactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get weightGrams =>
+      $composableBuilder(
+          column: $table.weightGrams, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get measuredKarat =>
+      $composableBuilder(
+          column: $table.measuredKarat, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get base22Mru =>
+      $composableBuilder(column: $table.base22Mru, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get totalMru =>
+      $composableBuilder(column: $table.totalMru, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+      column: $table.syncStatus, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$GoldBatchesTableAnnotationComposer get batchId {
+    final $$GoldBatchesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.batchId,
+        referencedTable: $db.goldBatches,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GoldBatchesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.goldBatches,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$CustomersTableAnnotationComposer get customerId {
+    final $$CustomersTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.customerId,
+        referencedTable: $db.customers,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CustomersTableAnnotationComposer(
+              $db: $db,
+              $table: $db.customers,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  Expression<T> paymentSplitsRefs<T extends Object>(
+      Expression<T> Function($$PaymentSplitsTableAnnotationComposer a) f) {
+    final $$PaymentSplitsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.paymentSplits,
+        getReferencedColumn: (t) => t.transactionId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$PaymentSplitsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.paymentSplits,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$TransactionsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $TransactionsTable,
+    GoldTransaction,
+    $$TransactionsTableFilterComposer,
+    $$TransactionsTableOrderingComposer,
+    $$TransactionsTableAnnotationComposer,
+    $$TransactionsTableCreateCompanionBuilder,
+    $$TransactionsTableUpdateCompanionBuilder,
+    (GoldTransaction, $$TransactionsTableReferences),
+    GoldTransaction,
+    PrefetchHooks Function(
+        {bool batchId, bool customerId, bool paymentSplitsRefs})> {
+  $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransactionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TransactionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TransactionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> batchId = const Value.absent(),
+            Value<String?> customerId = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<Decimal> weightGrams = const Value.absent(),
+            Value<Decimal> measuredKarat = const Value.absent(),
+            Value<Decimal> base22Mru = const Value.absent(),
+            Value<Decimal> totalMru = const Value.absent(),
+            Value<String> syncStatus = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              TransactionsCompanion(
+            id: id,
+            batchId: batchId,
+            customerId: customerId,
+            type: type,
+            weightGrams: weightGrams,
+            measuredKarat: measuredKarat,
+            base22Mru: base22Mru,
+            totalMru: totalMru,
+            syncStatus: syncStatus,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String batchId,
+            Value<String?> customerId = const Value.absent(),
+            required String type,
+            required Decimal weightGrams,
+            required Decimal measuredKarat,
+            required Decimal base22Mru,
+            required Decimal totalMru,
+            Value<String> syncStatus = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              TransactionsCompanion.insert(
+            id: id,
+            batchId: batchId,
+            customerId: customerId,
+            type: type,
+            weightGrams: weightGrams,
+            measuredKarat: measuredKarat,
+            base22Mru: base22Mru,
+            totalMru: totalMru,
+            syncStatus: syncStatus,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$TransactionsTable, GoldTransaction>(table),
+                    $$TransactionsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: (
+              {batchId = false,
+              customerId = false,
+              paymentSplitsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (paymentSplitsRefs) db.paymentSplits
+              ],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (batchId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.batchId,
+                    referencedTable:
+                        $$TransactionsTableReferences._batchIdTable(db),
+                    referencedColumn:
+                        $$TransactionsTableReferences._batchIdTable(db).id,
+                  ) as T;
+                }
+                if (customerId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.customerId,
+                    referencedTable:
+                        $$TransactionsTableReferences._customerIdTable(db),
+                    referencedColumn:
+                        $$TransactionsTableReferences._customerIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (paymentSplitsRefs)
+                    await $_getPrefetchedDataByColumns<
+                            GoldTransaction,
+                            $TransactionsTable,
+                            PaymentSplit,
+                            $PaymentSplitsTable>(
+                        currentTable: table,
+                        referencedTable: $$TransactionsTableReferences
+                            ._paymentSplitsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$TransactionsTableReferences(db, table, p0)
+                                .paymentSplitsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'transaction_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$TransactionsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $TransactionsTable,
+    GoldTransaction,
+    $$TransactionsTableFilterComposer,
+    $$TransactionsTableOrderingComposer,
+    $$TransactionsTableAnnotationComposer,
+    $$TransactionsTableCreateCompanionBuilder,
+    $$TransactionsTableUpdateCompanionBuilder,
+    (GoldTransaction, $$TransactionsTableReferences),
+    GoldTransaction,
+    PrefetchHooks Function(
+        {bool batchId, bool customerId, bool paymentSplitsRefs})>;
+typedef $$PaymentSplitsTableCreateCompanionBuilder = PaymentSplitsCompanion
+    Function({
+  required String id,
+  required String transactionId,
+  required String method,
+  required Decimal amountMru,
+  Value<String?> receiptPath,
+  Value<int> rowid,
+});
+typedef $$PaymentSplitsTableUpdateCompanionBuilder = PaymentSplitsCompanion
+    Function({
+  Value<String> id,
+  Value<String> transactionId,
+  Value<String> method,
+  Value<Decimal> amountMru,
+  Value<String?> receiptPath,
+  Value<int> rowid,
+});
+
+final class $$PaymentSplitsTableReferences
+    extends BaseReferences<_$AppDatabase, $PaymentSplitsTable, PaymentSplit> {
+  $$PaymentSplitsTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) =>
+      db.transactions
+          .createAlias('payment_splits__transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager get transactionId {
+    final $_column = $_itemColumn<String>('transaction_id')!;
+
+    final manager = $$TransactionsTableTableManager($_db, $_db.transactions)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$PaymentSplitsTableFilterComposer
+    extends Composer<_$AppDatabase, $PaymentSplitsTable> {
+  $$PaymentSplitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get method => $composableBuilder(
+      column: $table.method, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amountMru =>
+      $composableBuilder(
+          column: $table.amountMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get receiptPath => $composableBuilder(
+      column: $table.receiptPath, builder: (column) => ColumnFilters(column));
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionId,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableFilterComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$PaymentSplitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PaymentSplitsTable> {
+  $$PaymentSplitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get method => $composableBuilder(
+      column: $table.method, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get amountMru => $composableBuilder(
+      column: $table.amountMru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get receiptPath => $composableBuilder(
+      column: $table.receiptPath, builder: (column) => ColumnOrderings(column));
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionId,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableOrderingComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$PaymentSplitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PaymentSplitsTable> {
+  $$PaymentSplitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get method =>
+      $composableBuilder(column: $table.method, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get amountMru =>
+      $composableBuilder(column: $table.amountMru, builder: (column) => column);
+
+  GeneratedColumn<String> get receiptPath => $composableBuilder(
+      column: $table.receiptPath, builder: (column) => column);
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionId,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$PaymentSplitsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PaymentSplitsTable,
+    PaymentSplit,
+    $$PaymentSplitsTableFilterComposer,
+    $$PaymentSplitsTableOrderingComposer,
+    $$PaymentSplitsTableAnnotationComposer,
+    $$PaymentSplitsTableCreateCompanionBuilder,
+    $$PaymentSplitsTableUpdateCompanionBuilder,
+    (PaymentSplit, $$PaymentSplitsTableReferences),
+    PaymentSplit,
+    PrefetchHooks Function({bool transactionId})> {
+  $$PaymentSplitsTableTableManager(_$AppDatabase db, $PaymentSplitsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PaymentSplitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PaymentSplitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PaymentSplitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> transactionId = const Value.absent(),
+            Value<String> method = const Value.absent(),
+            Value<Decimal> amountMru = const Value.absent(),
+            Value<String?> receiptPath = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PaymentSplitsCompanion(
+            id: id,
+            transactionId: transactionId,
+            method: method,
+            amountMru: amountMru,
+            receiptPath: receiptPath,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String transactionId,
+            required String method,
+            required Decimal amountMru,
+            Value<String?> receiptPath = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PaymentSplitsCompanion.insert(
+            id: id,
+            transactionId: transactionId,
+            method: method,
+            amountMru: amountMru,
+            receiptPath: receiptPath,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$PaymentSplitsTable, PaymentSplit>(table),
+                    $$PaymentSplitsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({transactionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (transactionId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.transactionId,
+                    referencedTable:
+                        $$PaymentSplitsTableReferences._transactionIdTable(db),
+                    referencedColumn: $$PaymentSplitsTableReferences
+                        ._transactionIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$PaymentSplitsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PaymentSplitsTable,
+    PaymentSplit,
+    $$PaymentSplitsTableFilterComposer,
+    $$PaymentSplitsTableOrderingComposer,
+    $$PaymentSplitsTableAnnotationComposer,
+    $$PaymentSplitsTableCreateCompanionBuilder,
+    $$PaymentSplitsTableUpdateCompanionBuilder,
+    (PaymentSplit, $$PaymentSplitsTableReferences),
+    PaymentSplit,
+    PrefetchHooks Function({bool transactionId})>;
+
+class $AppDatabaseManager {
+  final _$AppDatabase _db;
+  $AppDatabaseManager(this._db);
+  $$CustomersTableTableManager get customers =>
+      $$CustomersTableTableManager(_db, _db.customers);
+  $$GoldBatchesTableTableManager get goldBatches =>
+      $$GoldBatchesTableTableManager(_db, _db.goldBatches);
+  $$TransactionsTableTableManager get transactions =>
+      $$TransactionsTableTableManager(_db, _db.transactions);
+  $$PaymentSplitsTableTableManager get paymentSplits =>
+      $$PaymentSplitsTableTableManager(_db, _db.paymentSplits);
+}

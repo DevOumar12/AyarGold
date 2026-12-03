@@ -1,0 +1,197 @@
+import 'dart:io';
+
+import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+part 'database.g.dart';
+
+/// تخزين المبالغ كنص عشري لتجنب أخطاء الفاصلة العائمة.
+class DecimalConverter extends TypeConverter<Decimal, String> {
+  const DecimalConverter();
+  @override
+  Decimal fromSql(String fromDb) => Decimal.parse(fromDb);
+  @override
+  String toSql(Decimal value) => value.toString();
+}
+
+class Customers extends Table {
+  TextColumn get id => text()();
+  TextColumn get fullName => text()();
+  TextColumn get phone => text().nullable()();
+  TextColumn get balanceMru =>
+      text().map(const DecimalConverter()).withDefault(const Constant('0'))();
+  DateTimeColumn get updatedAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class GoldBatches extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get targetGrams => text().map(const DecimalConverter())();
+  TextColumn get salePriceMru =>
+      text().map(const DecimalConverter()).nullable()();
+  TextColumn get status => text().withDefault(const Constant('OPEN'))();
+  DateTimeColumn get createdAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('GoldTransaction')
+class Transactions extends Table {
+  TextColumn get id => text()();
+  TextColumn get batchId => text().references(GoldBatches, #id)();
+  TextColumn get customerId => text().nullable().references(Customers, #id)();
+  TextColumn get type => text()(); // BUY | SELL
+  TextColumn get weightGrams => text().map(const DecimalConverter())();
+  TextColumn get measuredKarat => text().map(const DecimalConverter())();
+  TextColumn get base22Mru => text().map(const DecimalConverter())();
+  TextColumn get totalMru => text().map(const DecimalConverter())();
+  TextColumn get syncStatus => text().withDefault(const Constant('PENDING'))();
+  DateTimeColumn get createdAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class PaymentSplits extends Table {
+  TextColumn get id => text()();
+  TextColumn get transactionId => text().references(Transactions, #id)();
+  TextColumn get method => text()(); // CASH|BANKILY|MASRVI|SEDAD|CLICK|DEBT
+  TextColumn get amountMru => text().map(const DecimalConverter())();
+  TextColumn get receiptPath => text().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Customers, GoldBatches, Transactions, PaymentSplits])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  @override
+  int get schemaVersion => 1;
+
+  /// حفظ عملية شراء + تقسيم الدفع + تحديث رصيد العميل في معاملة ACID واحدة.
+  Future<void> savePurchase({
+    required TransactionsCompanion tx,
+    required List<PaymentSplitsCompanion> splits,
+    String? customerId,
+    Decimal? debtMru,
+  }) {
+    final effectiveDebt = debtMru ?? Decimal.zero;
+    return transaction(() async {
+      await into(transactions).insert(tx);
+      for (final s in splits) {
+        await into(paymentSplits).insert(s);
+      }
+      if (customerId != null && effectiveDebt > Decimal.zero) {
+        final c = await (select(customers)..where((t) => t.id.equals(customerId)))
+            .getSingle();
+        await (update(customers)..where((t) => t.id.equals(customerId))).write(
+          CustomersCompanion(
+            balanceMru: Value(c.balanceMru + effectiveDebt),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    });
+  }
+
+  /// متابعة جميع الدفعات (السبائك) مرتبة من الأحدث للأقدم.
+  Stream<List<GoldBatche>> watchBatches() => (select(goldBatches)
+        ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+      .watch();
+
+  /// متابعة معاملات دفعة محددة لحساب الوزن الإجمالي والعيار المتوسط الموزون.
+  Stream<List<GoldTransaction>> watchBatchTransactions(String batchId) =>
+      (select(transactions)
+            ..where((t) => t.batchId.equals(batchId))
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .watch();
+
+  /// إنشاء دفعة (سبيكة) جديدة.
+  Future<void> createBatch({
+    required String id,
+    required String name,
+    required Decimal targetGrams,
+  }) {
+    return into(goldBatches).insert(
+      GoldBatchesCompanion.insert(
+        id: id,
+        name: name,
+        targetGrams: targetGrams,
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  /// إغلاق دفعة وتثبيت سعر البيع لحساب صافي الربح (FR-UI-04 / UC-02).
+  Future<void> closeBatch({
+    required String batchId,
+    required Decimal salePriceMru,
+  }) {
+    return (update(goldBatches)..where((t) => t.id.equals(batchId))).write(
+      GoldBatchesCompanion(
+        salePriceMru: Value(salePriceMru),
+        status: const Value('CLOSED'),
+      ),
+    );
+  }
+
+  /// متابعة قائمة العملاء والموردين مرتبة بالأحدث تحديثاً.
+  Stream<List<Customer>> watchCustomers() => (select(customers)
+        ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+      .watch();
+
+  /// إضافة عميل أو مورد جديد.
+  Future<void> addCustomer({
+    required String id,
+    required String fullName,
+    String? phone,
+    Decimal? initialBalanceMru,
+  }) {
+    return into(customers).insert(
+      CustomersCompanion.insert(
+        id: id,
+        fullName: fullName,
+        phone: Value(phone),
+        balanceMru: Value(initialBalanceMru ?? Decimal.zero),
+        updatedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  /// تعديل رصيد عميل (سداد دين أو إضافة مبلغ — موجب = عليه، سالب = له).
+  Future<void> adjustCustomerBalance({
+    required String customerId,
+    required Decimal deltaMru,
+  }) {
+    return transaction(() async {
+      final c = await (select(customers)..where((t) => t.id.equals(customerId)))
+          .getSingle();
+      await (update(customers)..where((t) => t.id.equals(customerId))).write(
+        CustomersCompanion(
+          balanceMru: Value(c.balanceMru + deltaMru),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
+
+  /// سجل حركات عميل محدد لإصدار كشف الحساب PDF.
+  Future<List<GoldTransaction>> getCustomerTransactions(String customerId) =>
+      (select(transactions)
+            ..where((t) => t.customerId.equals(customerId))
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+}
+
+QueryExecutor openConnection() {
+  return LazyDatabase(() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dir.path, 'gold_ayar.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}

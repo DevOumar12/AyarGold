@@ -1,0 +1,79 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/database.dart';
+import '../data/repositories/auth_repository.dart';
+import '../data/services/biometric_service.dart';
+import '../data/services/market_rate_service.dart';
+import '../data/services/secure_storage_service.dart';
+import '../data/services/sync_service.dart';
+import 'currency.dart';
+
+enum PricingSource { api, manual }
+
+/// وحدة العرض الحالية (إعدادات المحل: أوقية قديمة MRO أو جديدة MRU).
+final currencyUnitProvider =
+    StateProvider<CurrencyUnit>((ref) => CurrencyUnit.mro);
+
+/// مصدر التسعير الحالي (تلقائي API أو يدوي Manual — FR-UI-06).
+final pricingSourceProvider =
+    StateProvider<PricingSource>((ref) => PricingSource.api);
+
+/// تفعيل الوضع الداكن (SRS 4.4 & 6.2).
+final isDarkModeProvider = StateProvider<bool>((ref) => true);
+
+/// سعر غرام عيار 22 بالأوقية الجديدة (MRU).
+/// يبدأ بقيمة افتراضية (5,000 MRU = 50,000 MRO) ويتحدث تلقائياً من Supabase market_rates.
+final base22MruProvider =
+    StateProvider<Decimal>((ref) => Decimal.fromInt(5000));
+
+/// قاعدة البيانات المحلية Drift (Offline-First).
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase(openConnection());
+  ref.onDispose(db.close);
+  return db;
+});
+
+/// التخزين المشفر (Keystore / Keychain).
+final secureStorageProvider = Provider<SecureStorageService>(
+  (ref) => SecureStorageService(),
+);
+
+/// خدمة البصمة و FaceID.
+final biometricServiceProvider = Provider<BiometricService>(
+  (ref) => BiometricService(),
+);
+
+/// مستودع المصادقة (Supabase Auth + Brevo OTP).
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(ref.watch(secureStorageProvider)),
+);
+
+/// متابعة حالة تسجيل الدخول اللحظية.
+final authStateProvider = StreamProvider<AuthState>((ref) {
+  return ref.watch(authRepositoryProvider).authStateChanges;
+});
+
+/// خدمة أسعار السوق من Supabase.
+final marketRateServiceProvider = Provider<MarketRateService>(
+  (ref) => const MarketRateService(),
+);
+
+/// أحدث سعر سوق مخزّن في السحابة.
+final latestMarketRateProvider = FutureProvider<MarketRateSnapshot?>((ref) async {
+  final snapshot = await ref.watch(marketRateServiceProvider).fetchLatestCached();
+  if (snapshot != null &&
+      ref.read(pricingSourceProvider) == PricingSource.api) {
+    ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
+  }
+  return snapshot;
+});
+
+/// خدمة المزامنة الثنائية Drift ↔ Supabase.
+final syncServiceProvider = Provider<SyncService>((ref) {
+  final service = SyncService(ref.watch(appDatabaseProvider));
+  service.startAutoSync();
+  ref.onDispose(service.dispose);
+  return service;
+});

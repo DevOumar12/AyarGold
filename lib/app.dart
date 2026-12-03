@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/providers.dart';
+import 'core/supabase_config.dart';
+import 'core/theme.dart';
+import 'presentation/auth/login_screen.dart';
+import 'presentation/batches_screen.dart';
+import 'presentation/debts_screen.dart';
+import 'presentation/quick_buy_screen.dart';
+import 'presentation/settings_screen.dart';
+
+class GoldAyarApp extends ConsumerWidget {
+  const GoldAyarApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(isDarkModeProvider);
+    return MaterialApp(
+      title: 'عيار الذهب',
+      debugShowCheckedModeBanner: false,
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
+      themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const AuthGate(),
+    );
+  }
+}
+
+/// بوابة المصادقة: تعرض شاشة تسجيل الدخول عند تفعيل Supabase،
+/// وتسمح بالعمل المحلي المباشر عند عدم تمرير مفاتيح السحابة أثناء التطوير.
+class AuthGate extends ConsumerWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!SupabaseConfig.isInitialized) {
+      return const HomeShell();
+    }
+
+    final authAsync = ref.watch(authStateProvider);
+    final currentUser = ref.read(authRepositoryProvider).currentUser;
+
+    final sessionUser = authAsync.maybeWhen(
+      data: (state) => state.session?.user,
+      orElse: () => currentUser,
+    );
+
+    if (sessionUser == null) {
+      return const LoginScreen();
+    }
+
+    // تفعيل المزامنة التلقائية وجلب آخر سعر سوق فور الدخول
+    ref.watch(syncServiceProvider);
+    ref.watch(latestMarketRateProvider);
+    return const HomeShell();
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    const pages = <Widget>[
+      QuickBuyScreen(),
+      BatchesScreen(),
+      DebtsScreen(),
+      SettingsScreen(),
+    ];
+    return Scaffold(
+      body: SafeArea(child: pages[_index]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.scale_outlined), label: 'الشراء'),
+          NavigationDestination(icon: Icon(Icons.layers_outlined), label: 'الدفعات'),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'الديون'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
+        ],
+      ),
+    );
+  }
+}
