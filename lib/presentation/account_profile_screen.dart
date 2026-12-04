@@ -4,13 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../core/currency.dart';
 import '../core/providers.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
-import 'support_screen.dart';
+import 'subscription_plans_screen.dart';
 import 'widgets/app_surface.dart';
 
 /// شاشة إدارة الحساب والملف الشخصي والأمان والاشتراك (مطابقة للصور المرجعية 1 و 2 و 3).
@@ -234,11 +232,12 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
     }
   }
 
-  Future<void> _openWhatsAppSubscription() async {
-    final uri = Uri.parse(
-      'https://wa.me/${SupportScreen.whatsappDigits}?text=${Uri.encodeComponent('مرحباً، أرغب في الاستفسار عن اشتراك تطبيق عيار الذهب.')}',
+  void _openSubscriptionPlans() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SubscriptionPlansScreen(),
+      ),
     );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -750,10 +749,10 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
                       const SizedBox(height: 14),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF8B5CF6),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                         ),
-                        onPressed: _openWhatsAppSubscription,
+                        onPressed: _openSubscriptionPlans,
                         icon: const Icon(Icons.workspace_premium_rounded),
                         label: const Text('تفعيل / ترقية الاشتراك'),
                       ),
