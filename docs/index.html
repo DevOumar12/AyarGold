@@ -6,37 +6,69 @@
   <title>عيار الذهب — لوحة إدارة المحلات والاشتراكات</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #121212;
-      --surface: #1e1e1e;
-      --surface-2: #26231d;
-      --border: #332e24;
-      --gold: #d4af37;
-      --gold-soft: rgba(212, 175, 55, 0.14);
-      --text: #f8f9fa;
-      --muted: #a8a295;
-      --ok: #22c55e;
-      --danger: #ef4444;
+      --bg: #0D1117;
+      --surface: #161B26;
+      --recessed: #10141D;
+      --border: #232A38;
+      --gold: #C89B1E;
+      --gold-bright: #E2B83B;
+      --gold-soft: rgba(200, 155, 30, 0.14);
+      --text: #F8FAFC;
+      --muted: #8B95A5;
+      --ok: #22C55E;
+      --ok-soft: rgba(34, 197, 94, 0.14);
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
+
+    body.light {
+      --bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --recessed: #EEF1F6;
+      --border: #E5EAF2;
+      --gold: #C89B1E;
+      --gold-bright: #A67C0D;
+      --gold-soft: #FEF8E6;
+      --text: #111827;
+      --muted: #64748B;
+      --ok: #16A34A;
+      --ok-soft: rgba(22, 163, 74, 0.12);
+      --danger: #DC2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Cairo', Tahoma, sans-serif;
+      font-family: 'IBM Plex Sans Arabic', Tahoma, sans-serif;
       background: var(--bg);
       color: var(--text);
       font-variant-numeric: tabular-nums;
       min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
     }
-    .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 16px 56px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 22px;
       padding: 20px;
+      box-shadow: var(--shadow);
     }
+    .recessed {
+      background: var(--recessed);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
     .login-wrap {
       min-height: 100vh;
       display: flex;
@@ -46,125 +78,319 @@
     }
     .login-card { width: 100%; max-width: 420px; }
     .logo-badge {
-      background: #faf8f3;
-      border: 1px solid var(--gold);
-      border-radius: 16px;
-      padding: 12px 20px;
+      width: 78px;
+      height: 78px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(200, 155, 30, 0.35);
+      border-radius: 22px;
+      padding: 12px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       margin-bottom: 14px;
     }
-    .logo-badge img { height: 56px; object-fit: contain; }
-    h1, h2, h3 { margin: 0; }
+    .logo-badge img { width: 100%; height: 100%; object-fit: contain; }
+
+    h1, h2, h3, h4 { margin: 0; }
     .gold { color: var(--gold); }
     .muted { color: var(--muted); }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
     input, select {
       width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
+      padding: 11px 14px;
+      border-radius: 13px;
       border: 1px solid var(--border);
-      background: #161616;
+      background: var(--recessed);
       color: var(--text);
       font-family: inherit;
-      font-size: 15px;
+      font-size: 14px;
       outline: none;
+      transition: border-color 0.15s;
     }
     input:focus, select:focus { border-color: var(--gold); }
+
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
       padding: 10px 16px;
-      border-radius: 12px;
+      border-radius: 13px;
       border: 1px solid transparent;
       font-family: inherit;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
       cursor: pointer;
-      transition: opacity 0.15s;
+      transition: transform 0.12s, opacity 0.15s, border-color 0.15s;
+      text-decoration: none;
     }
+    .btn:active { transform: scale(0.98); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-gold { background: var(--gold); color: #1f1b12; }
-    .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
+    .btn-gold {
+      background: var(--gold);
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(200, 155, 30, 0.28);
+    }
+    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--text); }
     .btn-outline:hover { border-color: var(--gold); color: var(--gold); }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: var(--danger); color: #fca5a5; }
-    .btn-ok { background: rgba(34, 197, 94, 0.15); border-color: var(--ok); color: #86efac; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+    .btn-danger { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.35); color: var(--danger); }
+    .btn-ok { background: var(--ok-soft); border-color: rgba(34, 197, 94, 0.35); color: var(--ok); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 10px; }
 
     .topbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 20px;
+      gap: 14px;
+      margin-bottom: 18px;
     }
     .brand-row { display: flex; align-items: center; gap: 12px; }
-    .brand-row img { height: 42px; background: #faf8f3; padding: 5px 10px; border-radius: 10px; }
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(200, 155, 30, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px;
+    }
+    .brand-icon img { width: 100%; height: 100%; object-fit: contain; }
 
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
-    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .stat-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
 
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+      align-items: center;
     }
-    .toolbar input { flex: 1; min-width: 220px; }
-    .toolbar select { width: 190px; }
+    .toolbar input { flex: 1; min-width: 240px; }
+    .filter-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      padding: 7px 14px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--recessed);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .pill.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #FFFFFF;
+    }
 
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    table { width: 100%; border-collapse: collapse; min-width: 780px; }
     th, td {
       text-align: right;
-      padding: 13px 10px;
+      padding: 14px 12px;
       border-bottom: 1px solid var(--border);
       font-size: 14px;
     }
-    th { color: var(--muted); font-weight: 700; font-size: 13px; }
+    th { color: var(--muted); font-weight: 700; font-size: 12px; }
+    tbody tr.merchant-row {
+      cursor: pointer;
+      transition: background 0.14s;
+    }
+    tbody tr.merchant-row:hover {
+      background: var(--gold-soft);
+    }
+
+    .merchant-cell {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .avatar-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--gold-soft);
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
     .badge {
-      display: inline-block;
-      padding: 3px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
       border-radius: 20px;
       font-size: 12px;
       font-weight: 700;
     }
-    .badge-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
-    .badge-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
     .badge-gold { background: var(--gold-soft); color: var(--gold); }
-    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    /* Slide-over Drawer for Full Account Control */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(4px);
+      z-index: 900;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer {
+      width: 100%;
+      max-width: 500px;
+      height: 100%;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideIn 0.2s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(-28px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .drawer-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .drawer-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      gap: 10px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .section-bar {
+      width: 3.5px;
+      height: 16px;
+      border-radius: 4px;
+      background: var(--gold);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .quick-extend-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .toggle {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      display: inline-block;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 26px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      right: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .toggle input:checked + .slider { background: var(--ok); }
+    .toggle input:checked + .slider::before { transform: translateX(-22px); }
+
     .alert {
       padding: 12px 14px;
       border-radius: 12px;
       margin-top: 12px;
       font-size: 13px;
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid var(--danger);
-      color: #fca5a5;
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: var(--danger);
     }
     .toast {
       position: fixed;
-      bottom: 20px;
-      left: 20px;
-      background: var(--surface-2);
+      bottom: 22px;
+      left: 22px;
+      background: var(--surface);
       border: 1px solid var(--gold);
       color: var(--text);
       padding: 12px 18px;
-      border-radius: 12px;
+      border-radius: 14px;
       font-weight: 700;
+      font-size: 13px;
+      box-shadow: var(--shadow);
       display: none;
-      z-index: 999;
+      z-index: 1200;
     }
     .hidden { display: none !important; }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .quick-extend-grid { grid-template-columns: repeat(2, 1fr); }
+    }
   </style>
 </head>
 <body>
@@ -174,7 +400,7 @@
       <div style="text-align:center;">
         <div class="logo-badge"><img src="./logo.png" alt="عيار الذهب" /></div>
         <h2 class="gold">لوحة إدارة عيار الذهب</h2>
-        <p class="muted" style="margin:6px 0 22px;font-size:14px;">تسجيل الدخول بحساب المدير (ADMIN)</p>
+        <p class="muted" style="margin:6px 0 22px;font-size:13px;">تسجيل الدخول بحساب المدير (ADMIN)</p>
       </div>
       <form id="loginForm">
         <div style="margin-bottom:14px;">
@@ -193,49 +419,55 @@
 
   <!-- لوحة التحكم الرئيسية -->
   <div id="appView" class="container hidden">
-    <div class="topbar">
+    <div class="card topbar">
       <div class="brand-row">
-        <img src="./logo.png" alt="عيار الذهب" />
+        <div class="brand-icon"><img src="./logo.png" alt="عيار الذهب" /></div>
         <div>
-          <h2 class="gold">إدارة المحلات والاشتراكات</h2>
-          <div id="adminEmailLabel" class="muted" style="font-size:13px;"></div>
+          <h2 style="font-size:20px;">إدارة المحلات والاشتراكات</h2>
+          <div id="adminEmailLabel" class="muted" style="font-size:12px;"></div>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="refreshRateBtn" class="btn btn-outline">تحديث سعر الذهب الآن</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="themeToggleBtn" class="btn btn-outline" title="تبديل المظهر">المظهر</button>
+        <button id="refreshRateBtn" class="btn btn-outline">تحديث سعر الذهب</button>
         <button id="reloadBtn" class="btn btn-outline">تحديث القائمة</button>
         <button id="logoutBtn" class="btn btn-danger">تسجيل الخروج</button>
       </div>
     </div>
 
     <div class="stats">
-      <div class="card">
-        <div class="muted" style="font-size:13px;">إجمالي المحلات</div>
+      <div class="stat-card">
+        <div class="stat-label">إجمالي المحلات</div>
         <div id="statTotal" class="stat-value gold">0</div>
       </div>
-      <div class="card">
-        <div class="muted" style="font-size:13px;">المحلات النشطة</div>
+      <div class="stat-card">
+        <div class="stat-label">المحلات النشطة</div>
         <div id="statActive" class="stat-value" style="color:var(--ok);">0</div>
       </div>
-      <div class="card">
-        <div class="muted" style="font-size:13px;">موقوفة / منتهية</div>
+      <div class="stat-card">
+        <div class="stat-label">موقوفة / منتهية</div>
         <div id="statExpired" class="stat-value" style="color:var(--danger);">0</div>
       </div>
-      <div class="card">
-        <div class="muted" style="font-size:13px;">آخر سعر عيار 22 (API)</div>
+      <div class="stat-card">
+        <div class="stat-label">آخر سعر العيار (API)</div>
         <div id="statGold" class="stat-value gold" style="font-size:20px;">—</div>
-        <div id="statGoldSub" class="muted" style="font-size:11px;margin-top:2px;"></div>
+        <div id="statGoldSub" class="muted" style="font-size:11px;margin-top:3px;"></div>
       </div>
     </div>
 
     <div class="card">
       <div class="toolbar">
         <input id="searchInput" type="search" placeholder="ابحث باسم المحل أو صاحب المحل أو رقم الهاتف..." />
-        <select id="statusFilter">
-          <option value="ALL">جميع الحالات</option>
-          <option value="ACTIVE">النشطة فقط</option>
-          <option value="INACTIVE">الموقوفة / المنتهية</option>
-        </select>
+        <div class="filter-pills">
+          <button class="pill active" data-filter="ALL">الكل</button>
+          <button class="pill" data-filter="ACTIVE">نشط</button>
+          <button class="pill" data-filter="INACTIVE">موقوف / منتهي</button>
+          <button class="pill" data-filter="TRIAL">تجريبي</button>
+        </div>
+      </div>
+
+      <div class="muted" style="font-size:12px;margin-bottom:10px;">
+        اضغط على أي حساب في الجدول لفتح ملفه الكامل والتحكم في جميع بياناته واشتراكه.
       </div>
 
       <div class="table-wrap">
@@ -258,6 +490,130 @@
     </div>
   </div>
 
+  <!-- نافذة تفاصيل الحساب والتحكم الكامل -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden">
+    <div class="drawer" onclick="event.stopPropagation()">
+      <div class="drawer-header">
+        <div class="merchant-cell">
+          <div id="drawerAvatar" class="avatar-circle">ع</div>
+          <div>
+            <h3 id="drawerTitle" style="font-size:17px;">تفاصيل الحساب</h3>
+            <div id="drawerSubtitle" class="muted" style="font-size:12px;"></div>
+          </div>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeDrawer()">✕ إغلاق</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- شريط الحالة والمعرّف -->
+        <div class="recessed">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div id="drawerStatusBadges" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            <span id="drawerCreatedAt" class="muted" style="font-size:11px;"></span>
+          </div>
+          <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <code id="drawerId" class="muted" style="font-size:11px;word-break:break-all;"></code>
+            <button class="btn btn-outline btn-sm" onclick="copyMerchantId()">نسخ ID</button>
+          </div>
+        </div>
+
+        <!-- حالة تفعيل الحساب -->
+        <div class="recessed">
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:700;font-size:14px;">حالة تفعيل الحساب</div>
+              <div class="muted" style="font-size:12px;">إيقاف الحساب يمنع التاجر من الدخول فوراً</div>
+            </div>
+            <label class="toggle">
+              <input id="editIsActive" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- بيانات المحل والمالك -->
+        <div class="recessed">
+          <div class="section-title"><span class="section-bar"></span>بيانات الحساب والمحل</div>
+          <div class="grid-2">
+            <div>
+              <label for="editShopName">اسم المحل</label>
+              <input id="editShopName" type="text" placeholder="محل عيار الذهب" />
+            </div>
+            <div>
+              <label for="editOwnerName">اسم التاجر / المالك</label>
+              <input id="editOwnerName" type="text" placeholder="الاسم الكامل" />
+            </div>
+          </div>
+          <div style="margin-top:10px;" class="grid-2">
+            <div>
+              <label for="editPhone">رقم الهاتف</label>
+              <input id="editPhone" type="text" dir="ltr" placeholder="+222..." />
+            </div>
+            <div>
+              <label for="editRole">الصلاحية (الدور)</label>
+              <select id="editRole">
+                <option value="MERCHANT">تاجر (MERCHANT)</option>
+                <option value="ADMIN">مدير (ADMIN)</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:10px;" class="grid-2">
+            <div>
+              <label for="editCurrency">العملة الافتراضية</label>
+              <select id="editCurrency">
+                <option value="MRO">أوقية قديمة (MRO)</option>
+                <option value="MRU">أوقية جديدة (MRU)</option>
+              </select>
+            </div>
+            <div>
+              <label for="editPricingSource">مصدر التسعير</label>
+              <select id="editPricingSource">
+                <option value="API">سعر السوق (API)</option>
+                <option value="MANUAL">تسعير يدوي (MANUAL)</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+            <a id="drawerWhatsAppBtn" class="btn btn-ok btn-sm hidden" target="_blank" rel="noopener">مراسلة عبر واتساب</a>
+          </div>
+        </div>
+
+        <!-- التحكم الكامل بالاشتراك -->
+        <div class="recessed">
+          <div class="section-title"><span class="section-bar"></span>التحكم بالاشتراك والصلاحية</div>
+          <div class="grid-2">
+            <div>
+              <label for="editPlan">الباقة</label>
+              <select id="editPlan">
+                <option value="TRIAL">تجريبي (TRIAL)</option>
+                <option value="MONTHLY">شهري (MONTHLY)</option>
+                <option value="YEARLY">سنوي (YEARLY)</option>
+              </select>
+            </div>
+            <div>
+              <label for="editEndsAt">تاريخ انتهاء الاشتراك</label>
+              <input id="editEndsAt" type="date" dir="ltr" />
+            </div>
+          </div>
+          <div class="quick-extend-grid">
+            <button type="button" class="btn btn-outline btn-sm" onclick="addDaysToInput(7)">+7 أيام</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addDaysToInput(30)">+30 يوم</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addDaysToInput(90)">+90 يوم</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="addDaysToInput(365)">+365 يوم</button>
+          </div>
+          <div style="margin-top:10px;">
+            <button type="button" class="btn btn-danger btn-sm" style="width:100%;" onclick="expireNowInput()">إنهاء الاشتراك فوراً</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button id="saveDrawerBtn" class="btn btn-gold" style="flex:1;" onclick="saveMerchantDetails()">✓ حفظ جميع التعديلات</button>
+        <button class="btn btn-outline" onclick="closeDrawer()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -266,17 +622,41 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let allMerchants = [];
+    let currentFilter = "ALL";
+    let currentAdminId = null;
+    let activeMerchantId = null;
 
     const loginView = document.getElementById("loginView");
     const appView = document.getElementById("appView");
     const loginError = document.getElementById("loginError");
     const merchantsBody = document.getElementById("merchantsBody");
+    const drawerBackdrop = document.getElementById("drawerBackdrop");
+
+    // تفعيل المظهر المحفوظ (داكن افتراضياً)
+    if (localStorage.getItem("ayar_admin_theme") === "light") {
+      document.body.classList.add("light");
+    }
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      localStorage.setItem(
+        "ayar_admin_theme",
+        document.body.classList.contains("light") ? "light" : "dark"
+      );
+    });
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.display = "block";
       setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
     }
 
     function planLabel(p) {
@@ -303,14 +683,14 @@
 
     function renderTable() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
-      const filter = document.getElementById("statusFilter").value;
 
       const filtered = allMerchants.filter((m) => {
         const hay = `${m.shop_name || ""} ${m.owner_name || ""} ${m.phone || ""}`.toLowerCase();
         if (q && !hay.includes(q)) return false;
         const ok = hasAccess(m);
-        if (filter === "ACTIVE" && !ok) return false;
-        if (filter === "INACTIVE" && ok) return false;
+        if (currentFilter === "ACTIVE" && !ok) return false;
+        if (currentFilter === "INACTIVE" && ok) return false;
+        if (currentFilter === "TRIAL" && m.subscription_plan !== "TRIAL") return false;
         return true;
       });
 
@@ -319,7 +699,7 @@
       document.getElementById("statExpired").textContent = allMerchants.filter((m) => !hasAccess(m)).length;
 
       if (!filtered.length) {
-        merchantsBody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;">لا توجد نتائج مطابقة.</td></tr>';
+        merchantsBody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">لا توجد نتائج مطابقة.</td></tr>';
         return;
       }
 
@@ -327,6 +707,9 @@
         const ok = hasAccess(m);
         const left = daysLeft(m.subscription_ends_at);
         const isAdmin = m.role === "ADMIN";
+        const displayName = m.shop_name || m.owner_name || "محل بدون اسم";
+        const initial = displayName.trim().charAt(0).toUpperCase() || "ع";
+
         const statusBadge = isAdmin
           ? '<span class="badge badge-gold">مدير (ADMIN)</span>'
           : ok
@@ -336,23 +719,28 @@
           : '<span class="badge badge-danger">منتهي</span>';
 
         const actions = isAdmin
-          ? '<span class="muted" style="font-size:12px;">حساب الإدارة</span>'
+          ? `<button class="btn btn-sm btn-outline" onclick="event.stopPropagation(); openMerchantDrawer('${m.id}')">التفاصيل والتحكم</button>`
           : `
-            <div class="actions">
+            <div class="actions" onclick="event.stopPropagation()">
+              <button class="btn btn-sm btn-outline" onclick="openMerchantDrawer('${m.id}')">التفاصيل</button>
               <button class="btn btn-sm ${m.is_active ? "btn-danger" : "btn-ok"}" onclick="toggleActive('${m.id}', ${!m.is_active})">
                 ${m.is_active ? "إيقاف" : "تفعيل"}
               </button>
-              <button class="btn btn-sm btn-outline" onclick="extendSub('${m.id}', 30, 'MONTHLY')">+30 يوم</button>
-              <button class="btn btn-sm btn-gold" onclick="extendSub('${m.id}', 365, 'YEARLY')">+365 يوم</button>
+              <button class="btn btn-sm btn-gold" onclick="extendSub('${m.id}', 30, 'MONTHLY')">+30 يوم</button>
             </div>`;
 
         return `
-          <tr>
+          <tr class="merchant-row" onclick="openMerchantDrawer('${m.id}')">
             <td>
-              <div style="font-weight:700;">${m.shop_name || "محل بدون اسم"}</div>
-              <div class="muted" style="font-size:12px;">${m.owner_name || "—"}</div>
+              <div class="merchant-cell">
+                <div class="avatar-circle">${escapeHtml(initial)}</div>
+                <div>
+                  <div style="font-weight:700;">${escapeHtml(m.shop_name || "محل بدون اسم")}</div>
+                  <div class="muted" style="font-size:12px;">${escapeHtml(m.owner_name || "—")}</div>
+                </div>
+              </div>
             </td>
-            <td dir="ltr">${m.phone || "—"}</td>
+            <td dir="ltr">${escapeHtml(m.phone || "—")}</td>
             <td><span class="badge badge-gold">${planLabel(m.subscription_plan)}</span></td>
             <td>
               <div>${formatDate(m.subscription_ends_at)}</div>
@@ -364,10 +752,123 @@
       }).join("");
     }
 
+    window.openMerchantDrawer = (id) => {
+      const m = allMerchants.find((x) => x.id === id);
+      if (!m) return;
+      activeMerchantId = m.id;
+
+      const displayName = m.shop_name || m.owner_name || "محل بدون اسم";
+      document.getElementById("drawerAvatar").textContent = displayName.trim().charAt(0).toUpperCase() || "ع";
+      document.getElementById("drawerTitle").textContent = displayName;
+      document.getElementById("drawerSubtitle").textContent = m.owner_name || "بدون اسم مالك";
+      document.getElementById("drawerId").textContent = m.id;
+      document.getElementById("drawerCreatedAt").textContent = `تاريخ التسجيل: ${formatDate(m.created_at)}`;
+
+      const ok = hasAccess(m);
+      const left = daysLeft(m.subscription_ends_at);
+      document.getElementById("drawerStatusBadges").innerHTML = `
+        <span class="badge ${m.role === "ADMIN" ? "badge-gold" : ok ? "badge-ok" : "badge-danger"}">
+          ${m.role === "ADMIN" ? "مدير (ADMIN)" : ok ? "حساب نشط" : !m.is_active ? "موقوف" : "منتهي"}
+        </span>
+        <span class="badge badge-gold">${planLabel(m.subscription_plan)} • ${left > 0 ? `متبقي ${left} يوم` : "منتهي"}</span>
+      `;
+
+      document.getElementById("editIsActive").checked = Boolean(m.is_active);
+      document.getElementById("editShopName").value = m.shop_name || "";
+      document.getElementById("editOwnerName").value = m.owner_name || "";
+      document.getElementById("editPhone").value = m.phone || "";
+      document.getElementById("editRole").value = m.role || "MERCHANT";
+      document.getElementById("editRole").disabled = (m.id === currentAdminId);
+      document.getElementById("editCurrency").value = m.currency_type || "MRO";
+      document.getElementById("editPricingSource").value = m.pricing_source || "API";
+      document.getElementById("editPlan").value = m.subscription_plan || "TRIAL";
+      document.getElementById("editEndsAt").value = formatDate(m.subscription_ends_at) !== "—"
+        ? formatDate(m.subscription_ends_at)
+        : new Date().toISOString().slice(0, 10);
+
+      const waBtn = document.getElementById("drawerWhatsAppBtn");
+      const digits = (m.phone || "").replace(/[^0-9]/g, "");
+      if (digits) {
+        waBtn.href = `https://wa.me/${digits}`;
+        waBtn.classList.remove("hidden");
+      } else {
+        waBtn.classList.add("hidden");
+      }
+
+      drawerBackdrop.classList.remove("hidden");
+    };
+
+    window.closeDrawer = () => {
+      drawerBackdrop.classList.add("hidden");
+      activeMerchantId = null;
+    };
+
+    drawerBackdrop.addEventListener("click", closeDrawer);
+
+    window.copyMerchantId = async () => {
+      if (!activeMerchantId) return;
+      await navigator.clipboard.writeText(activeMerchantId);
+      showToast("تم نسخ معرّف الحساب (ID)");
+    };
+
+    window.addDaysToInput = (days) => {
+      const input = document.getElementById("editEndsAt");
+      const current = input.value ? new Date(input.value + "T00:00:00Z") : new Date();
+      const base = current.getTime() > Date.now() ? current : new Date();
+      base.setUTCDate(base.getUTCDate() + days);
+      input.value = base.toISOString().slice(0, 10);
+      document.getElementById("editIsActive").checked = true;
+      if (days >= 365) document.getElementById("editPlan").value = "YEARLY";
+      else if (days >= 30) document.getElementById("editPlan").value = "MONTHLY";
+      showToast(`تمت إضافة ${days} يوم — اضغط حفظ التعديلات للتأكيد`);
+    };
+
+    window.expireNowInput = () => {
+      const yesterday = new Date(Date.now() - 86400000);
+      document.getElementById("editEndsAt").value = yesterday.toISOString().slice(0, 10);
+      document.getElementById("editIsActive").checked = false;
+      showToast("تم تعيين الحساب كمنتهي وموقوف — اضغط حفظ التعديلات للتأكيد");
+    };
+
+    window.saveMerchantDetails = async () => {
+      if (!activeMerchantId) return;
+      const btn = document.getElementById("saveDrawerBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الحفظ...";
+      try {
+        const endsDateStr = document.getElementById("editEndsAt").value;
+        const payload = {
+          shop_name: document.getElementById("editShopName").value.trim(),
+          owner_name: document.getElementById("editOwnerName").value.trim(),
+          phone: document.getElementById("editPhone").value.trim() || null,
+          is_active: document.getElementById("editIsActive").checked,
+          subscription_plan: document.getElementById("editPlan").value,
+          currency_type: document.getElementById("editCurrency").value,
+          pricing_source: document.getElementById("editPricingSource").value,
+          subscription_ends_at: endsDateStr ? new Date(endsDateStr + "T23:59:59Z").toISOString() : null,
+        };
+        if (activeMerchantId !== currentAdminId) {
+          payload.role = document.getElementById("editRole").value;
+        }
+
+        const { error } = await sb.from("merchants").update(payload).eq("id", activeMerchantId);
+        if (error) {
+          showToast("تعذّر الحفظ: " + error.message);
+          return;
+        }
+        showToast("تم حفظ جميع تعديلات الحساب بنجاح");
+        await loadData();
+        closeDrawer();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✓ حفظ جميع التعديلات";
+      }
+    };
+
     async function loadData() {
       const [{ data: merchants, error: mErr }, { data: rate }] = await Promise.all([
         sb.from("merchants")
-          .select("id, shop_name, owner_name, phone, role, is_active, subscription_plan, subscription_ends_at, created_at")
+          .select("id, shop_name, owner_name, phone, role, is_active, subscription_plan, subscription_ends_at, currency_type, pricing_source, created_at")
           .order("created_at", { ascending: false }),
         sb.from("market_rates")
           .select("xau_usd, usd_to_mru, base_22k_mru, updated_at")
@@ -439,6 +940,7 @@
         return;
       }
 
+      currentAdminId = session.user.id;
       document.getElementById("adminEmailLabel").textContent = session.user.email;
       loginView.classList.add("hidden");
       appView.classList.remove("hidden");
@@ -474,7 +976,15 @@
 
     document.getElementById("reloadBtn").addEventListener("click", loadData);
     document.getElementById("searchInput").addEventListener("input", renderTable);
-    document.getElementById("statusFilter").addEventListener("change", renderTable);
+
+    document.querySelectorAll(".pill[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill[data-filter]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderTable();
+      });
+    });
 
     document.getElementById("refreshRateBtn").addEventListener("click", async () => {
       const btn = document.getElementById("refreshRateBtn");
@@ -489,7 +999,7 @@
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = "تحديث سعر الذهب الآن";
+        btn.textContent = "تحديث سعر الذهب";
       }
     });
 
