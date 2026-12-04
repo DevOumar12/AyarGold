@@ -201,6 +201,74 @@ class AppDatabase extends _$AppDatabase {
             ..limit(limit))
           .watch();
 
+  /// متابعة جميع المعاملات مرتبة من الأقدم للأحدث لإعطاء كل عملية رقماً تسلسلياً ثابتاً.
+  Stream<List<GoldTransaction>> watchAllTransactions() => (select(transactions)
+        ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+      .watch();
+
+  /// بيع عملية واحدة أو عدة عمليات محددة معاً وتسجيل عملية البيع وطريقة الدفع وبيانات المشتري.
+  Future<void> sellOperations({
+    required List<String> buyTransactionIds,
+    required String sellTransactionId,
+    required String batchId,
+    required Decimal totalWeightGrams,
+    required Decimal weightedKarat,
+    required Decimal base22Mru,
+    required Decimal salePriceMru,
+    required String paymentMethod,
+    required String splitId,
+    String? buyerCustomerId,
+  }) {
+    return transaction(() async {
+      // تمييز عمليات الشراء المحددة كمباعة
+      for (final id in buyTransactionIds) {
+        await (update(transactions)..where((t) => t.id.equals(id))).write(
+          const TransactionsCompanion(type: Value('SOLD')),
+        );
+      }
+
+      // تسجيل عملية البيع المجمعة
+      await into(transactions).insert(
+        TransactionsCompanion.insert(
+          id: sellTransactionId,
+          batchId: batchId,
+          customerId: Value(buyerCustomerId),
+          type: 'SELL',
+          weightGrams: totalWeightGrams,
+          measuredKarat: weightedKarat,
+          base22Mru: base22Mru,
+          totalMru: salePriceMru,
+          syncStatus: const Value('PENDING'),
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      // تسجيل وسيلة الدفع الخاصة بالبيع
+      await into(paymentSplits).insert(
+        PaymentSplitsCompanion.insert(
+          id: splitId,
+          transactionId: sellTransactionId,
+          method: paymentMethod,
+          amountMru: salePriceMru,
+        ),
+      );
+
+      // إذا كان البيع آجلاً (دين)، يضاف المبلغ إلى رصيد المشتري
+      if (buyerCustomerId != null && paymentMethod == 'DEBT') {
+        final c = await (select(customers)
+              ..where((t) => t.id.equals(buyerCustomerId)))
+            .getSingle();
+        await (update(customers)..where((t) => t.id.equals(buyerCustomerId)))
+            .write(
+          CustomersCompanion(
+            balanceMru: Value(c.balanceMru + salePriceMru),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    });
+  }
+
   /// تحديث بيانات عميل (الاسم والهاتف).
   Future<void> updateCustomer({
     required String id,

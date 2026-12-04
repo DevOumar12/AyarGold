@@ -143,110 +143,59 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
               Decimal.zero,
               (sum, t) => sum + t.weightGrams,
             );
-            final batchProgress = (activeBatch != null &&
-                    activeBatch.targetGrams > Decimal.zero)
-                ? (currentBatchWeight.toDouble() /
-                        activeBatch.targetGrams.toDouble())
-                    .clamp(0.0, 1.0)
-                : 0.0;
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                // 1. بطاقة السعر المرجعي والدفعة النشطة
+                // 1. بطاقة السعر المرجعي (عيار 22)
                 AppCard(
-                  child: Column(
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          const AppIconBadge(
-                            icon: Icons.scale_rounded,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'السعر المرجعي (عيار 22)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textMuted(context),
-                                  ),
-                                ),
-                                Text(
-                                  '${formatMoney(base22, unit)} $unitCode / غ',
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.recessedBg(context),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '${pricingSource == PricingSource.api ? 'API' : 'يدوي'} • $unitCode',
+                      const AppIconBadge(
+                        icon: Icons.scale_rounded,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'السعر المرجعي (عيار 22)',
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
                                 color: AppColors.textMuted(context),
                               ),
                             ),
-                          ),
-                        ],
+                            Text(
+                              '${formatMoney(base22, unit)} $unitCode / غ',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      if (activeBatch != null) ...[
-                        const SizedBox(height: 14),
-                        AppRecessedBox(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'الدفعة: ${activeBatch.name}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${currentBatchWeight.toStringAsFixed(1)} / ${activeBatch.targetGrams} غ',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted(context),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: LinearProgressIndicator(
-                                  value: batchProgress,
-                                  minHeight: 6,
-                                  backgroundColor:
-                                      AppColors.cardBorder(context),
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.recessedBg(context),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${pricingSource == PricingSource.api ? 'API' : 'يدوي'} • $unitCode',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textMuted(context),
                           ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
