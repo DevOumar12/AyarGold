@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/providers.dart';
 import 'core/supabase_config.dart';
@@ -8,9 +7,11 @@ import 'core/theme.dart';
 import 'presentation/auth/login_screen.dart';
 import 'presentation/batches_screen.dart';
 import 'presentation/debts_screen.dart';
+import 'presentation/home_dashboard_screen.dart';
 import 'presentation/quick_buy_screen.dart';
 import 'presentation/settings_screen.dart';
 import 'presentation/subscription_locked_screen.dart';
+import 'presentation/widgets/app_surface.dart';
 
 class GoldAyarApp extends ConsumerWidget {
   const GoldAyarApp({super.key});
@@ -78,25 +79,33 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
+  void _openQuickBuy() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const QuickBuyScreen(asModalPage: true),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const pages = <Widget>[
-      QuickBuyScreen(),
-      BatchesScreen(),
-      DebtsScreen(),
-      SettingsScreen(),
+    final pages = <Widget>[
+      HomeDashboardScreen(
+        onOpenQuickBuy: _openQuickBuy,
+        onSwitchTab: (i) => setState(() => _index = i),
+      ),
+      const DebtsScreen(),
+      const BatchesScreen(),
+      const SettingsScreen(),
     ];
+
     return Scaffold(
-      body: SafeArea(child: pages[_index]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.scale_outlined), label: 'الشراء'),
-          NavigationDestination(icon: Icon(Icons.layers_outlined), label: 'الدفعات'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'الديون'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
-        ],
+      extendBody: true,
+      body: SafeArea(bottom: false, child: pages[_index]),
+      bottomNavigationBar: FloatingBottomNavBar(
+        currentIndex: _index,
+        onSelect: (i) => setState(() => _index = i),
+        onCenterAdd: _openQuickBuy,
       ),
     );
   }

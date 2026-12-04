@@ -18,7 +18,9 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('شراء ذهب'), findsOneWidget);
+    expect(find.text('ملخص اليوم'), findsOneWidget);
+    expect(find.text('وصول سريع'), findsOneWidget);
+    expect(find.text('الرئيسية'), findsOneWidget);
 
     // تفريغ مؤقت إغلاق StreamQueryStore في Drift قبل انتهاء الاختبار
     await tester.pumpWidget(const SizedBox.shrink());

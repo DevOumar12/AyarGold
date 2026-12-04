@@ -186,6 +186,45 @@ class AppDatabase extends _$AppDatabase {
             ..where((t) => t.customerId.equals(customerId))
             ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
           .get();
+
+  /// متابعة سجل حركات عميل محدد لحظياً.
+  Stream<List<GoldTransaction>> watchCustomerTransactions(String customerId) =>
+      (select(transactions)
+            ..where((t) => t.customerId.equals(customerId))
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .watch();
+
+  /// متابعة أحدث المعاملات في المحل لعرضها في الرئيسية وملخص اليوم.
+  Stream<List<GoldTransaction>> watchRecentTransactions({int limit = 50}) =>
+      (select(transactions)
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+            ..limit(limit))
+          .watch();
+
+  /// تحديث بيانات عميل (الاسم والهاتف).
+  Future<void> updateCustomer({
+    required String id,
+    required String fullName,
+    String? phone,
+  }) {
+    return (update(customers)..where((t) => t.id.equals(id))).write(
+      CustomersCompanion(
+        fullName: Value(fullName),
+        phone: Value(phone),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// حذف عميل (فقط إذا لم يكن مرتبطاً بمعاملات أو بعد فك الارتباط).
+  Future<void> deleteCustomer(String id) {
+    return transaction(() async {
+      await (update(transactions)..where((t) => t.customerId.equals(id))).write(
+        const TransactionsCompanion(customerId: Value(null)),
+      );
+      await (delete(customers)..where((t) => t.id.equals(id))).go();
+    });
+  }
 }
 
 QueryExecutor openConnection() {

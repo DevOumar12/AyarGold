@@ -1,7 +1,7 @@
 import 'package:decimal/decimal.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/currency.dart';
@@ -10,25 +10,44 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../data/services/pdf_service.dart';
+import 'widgets/app_surface.dart';
 
-/// شاشة دفتر الديون (له / عليه) وتصدير كشوفات الحساب PDF وإرسال تنبيهات Brevo (FR-UI-05 / UC-7).
-class DebtsScreen extends ConsumerWidget {
+enum _ClientFilter { all, owedToShop, owedByShop }
+
+/// شاشة العملاء ودفتر الديون (مطابقة لتصميم قائمة العملاء وكشف الحساب).
+class DebtsScreen extends ConsumerStatefulWidget {
   const DebtsScreen({super.key});
 
-  static final _numFmt = NumberFormat('#,##0.00', 'en_US');
+  @override
+  ConsumerState<DebtsScreen> createState() => _DebtsScreenState();
+}
+
+class _DebtsScreenState extends ConsumerState<DebtsScreen> {
+  static final _numFmt = NumberFormat('#,##0', 'en_US');
   static const _uuid = Uuid();
 
-  Future<void> _showAddCustomerDialog(BuildContext context, WidgetRef ref) async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
+  _ClientFilter _filter = _ClientFilter.all;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showAddOrEditCustomerDialog({Customer? existing}) async {
+    final nameCtrl = TextEditingController(text: existing?.fullName ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
     final balanceCtrl = TextEditingController(text: '0');
-    var isOwedToShop = true; // عليه للمحل (+) أو له لدى المحل (-)
+    var isOwedToShop = true;
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('إضافة عميل / مورد جديد'),
+          title: Text(
+            existing == null ? 'إضافة عميل جديد' : 'تعديل بيانات العميل',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -46,26 +65,28 @@ class DebtsScreen extends ConsumerWidget {
                     labelText: 'رقم الهاتف (+222...)',
                   ),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: balanceCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: 'الرصيد الافتتاحي (اختياري)',
+                if (existing == null) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: balanceCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(
+                      labelText: 'الرصيد الافتتاحي (اختياري)',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('عليه (مدين)')),
-                    ButtonSegment(value: false, label: Text('له (دائن)')),
-                  ],
-                  selected: {isOwedToShop},
-                  onSelectionChanged: (s) =>
-                      setLocal(() => isOwedToShop = s.first),
-                ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: true, label: Text('عليه (مدين)')),
+                      ButtonSegment(value: false, label: Text('له (دائن)')),
+                    ],
+                    selected: {isOwedToShop},
+                    onSelectionChanged: (s) =>
+                        setLocal(() => isOwedToShop = s.first),
+                  ),
+                ],
               ],
             ),
           ),
@@ -84,435 +105,989 @@ class DebtsScreen extends ConsumerWidget {
     );
 
     if (saved == true && nameCtrl.text.trim().isNotEmpty) {
-      final unit = ref.read(currencyUnitProvider);
-      final raw = Decimal.tryParse(balanceCtrl.text.trim()) ?? Decimal.zero;
-      final mru = CurrencyConverter.fromDisplay(raw.abs(), unit);
-      final signed = isOwedToShop ? mru : -mru;
-
-      await ref.read(appDatabaseProvider).addCustomer(
-            id: _uuid.v4(),
-            fullName: nameCtrl.text.trim(),
-            phone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
-            initialBalanceMru: signed,
-          );
+      final db = ref.read(appDatabaseProvider);
+      if (existing != null) {
+        await db.updateCustomer(
+          id: existing.id,
+          fullName: nameCtrl.text.trim(),
+          phone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+        );
+      } else {
+        final unit = ref.read(currencyUnitProvider);
+        final raw = Decimal.tryParse(balanceCtrl.text.trim()) ?? Decimal.zero;
+        final mru = CurrencyConverter.fromDisplay(raw.abs(), unit);
+        final signed = isOwedToShop ? mru : -mru;
+        await db.addCustomer(
+          id: _uuid.v4(),
+          fullName: nameCtrl.text.trim(),
+          phone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+          initialBalanceMru: signed,
+        );
+      }
     }
     nameCtrl.dispose();
     phoneCtrl.dispose();
     balanceCtrl.dispose();
   }
 
-  void _openCustomerDetails(
-    BuildContext context,
-    WidgetRef ref,
-    Customer customer,
-  ) {
-    showModalBottomSheet<void>(
+  Future<void> _showQuickAdjustDialog(Customer customer) async {
+    final amountCtrl = TextEditingController();
+    var isPayment = true;
+    final unit = ref.read(currencyUnitProvider);
+    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+
+    final ok = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      builder: (_) => _CustomerDetailSheet(customer: customer),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('تسوية رصيد — ${customer.fullName}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('سداد (له)')),
+                  ButtonSegment(value: false, label: Text('دين جديد (عليه)')),
+                ],
+                selected: {isPayment},
+                onSelectionChanged: (s) => setLocal(() => isPayment = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: 'المبلغ ($unitCode)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('تأكيد'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok == true) {
+      final raw = Decimal.tryParse(amountCtrl.text.trim());
+      if (raw != null && raw > Decimal.zero) {
+        final mru = CurrencyConverter.fromDisplay(raw, unit);
+        final delta = isPayment ? -mru : mru;
+        await ref.read(appDatabaseProvider).adjustCustomerBalance(
+              customerId: customer.id,
+              deltaMru: delta,
+            );
+      }
+    }
+    amountCtrl.dispose();
+  }
+
+  Future<void> _confirmDeleteCustomer(Customer customer) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف العميل'),
+        content: Text('هل تريد حذف "${customer.fullName}" من قائمة العملاء؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(appDatabaseProvider).deleteCustomer(customer.id);
+    }
+  }
+
+  void _cycleFilter() {
+    setState(() {
+      _filter = switch (_filter) {
+        _ClientFilter.all => _ClientFilter.owedToShop,
+        _ClientFilter.owedToShop => _ClientFilter.owedByShop,
+        _ClientFilter.owedByShop => _ClientFilter.all,
+      };
+    });
+  }
+
+  void _openAccountPage(Customer customer) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClientAccountScreen(customerId: customer.id),
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final db = ref.watch(appDatabaseProvider);
     final unit = ref.watch(currencyUnitProvider);
-    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+    final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('دفتر الديون')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddCustomerDialog(context, ref),
-        backgroundColor: AppColors.gold,
-        foregroundColor: AppColors.ink,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('عميل جديد'),
-      ),
-      body: StreamBuilder<List<Customer>>(
-        stream: db.watchCustomers(),
-        builder: (context, snapshot) {
-          final customers = snapshot.data ?? const [];
+    return StreamBuilder<List<Customer>>(
+      stream: db.watchCustomers(),
+      builder: (context, snap) {
+        final all = snap.data ?? const [];
+        final q = _searchCtrl.text.trim().toLowerCase();
+        final filtered = all.where((c) {
+          if (q.isNotEmpty && !c.fullName.toLowerCase().contains(q)) {
+            return false;
+          }
+          if (_filter == _ClientFilter.owedToShop) {
+            return c.balanceMru > Decimal.zero;
+          }
+          if (_filter == _ClientFilter.owedByShop) {
+            return c.balanceMru < Decimal.zero;
+          }
+          return true;
+        }).toList();
 
-          final totalReceivableMru = customers
-              .where((c) => c.balanceMru > Decimal.zero)
-              .fold<Decimal>(Decimal.zero, (s, c) => s + c.balanceMru);
-          final totalPayableMru = customers
-              .where((c) => c.balanceMru < Decimal.zero)
-              .fold<Decimal>(Decimal.zero, (s, c) => s + c.balanceMru.abs());
-
-          final recDisp =
-              CurrencyConverter.toDisplay(totalReceivableMru, unit);
-          final payDisp = CurrencyConverter.toDisplay(totalPayableMru, unit);
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('لك في السوق (عليه)',
-                                  style: TextStyle(fontSize: 12)),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${_numFmt.format(recDisp.toDouble())} $unitCode',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  color: AppColors.ok,
-                                ),
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+          children: [
+            // 1. الرأس العلوي: أيقونة + العنوان + عدد العملاء + زر إضافة عميل
+            Row(
+              children: [
+                const AppIconBadge(
+                  icon: Icons.people_rounded,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  'العملاء',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.recessedBg(context),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${all.length} عميل',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textMuted(context),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x443B63F6),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _showAddOrEditCustomerDialog(),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_rounded,
+                                color: Colors.white, size: 18),
+                            SizedBox(width: 4),
+                            Text(
+                              'إضافة عميل',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('عليك للموردين (له)',
-                                  style: TextStyle(fontSize: 12)),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${_numFmt.format(payDisp.toDouble())} $unitCode',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  color: AppColors.danger,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // 2. شريط البحث والأدوات المربعة
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'ابحث باسم العميل...',
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: 20,
+                          color: AppColors.textMuted(context),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AppSquareIconButton(
+                  icon: Icons.filter_list_rounded,
+                  tooltip: switch (_filter) {
+                    _ClientFilter.all => 'الكل',
+                    _ClientFilter.owedToShop => 'مدينون (عليهم)',
+                    _ClientFilter.owedByShop => 'دائنون (لهم)',
+                  },
+                  active: _filter != _ClientFilter.all,
+                  onTap: _cycleFilter,
+                ),
+                const SizedBox(width: 8),
+                AppSquareIconButton(
+                  icon: Icons.refresh_rounded,
+                  tooltip: 'تحديث',
+                  onTap: () => setState(() {}),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // 3. قائمة بطاقات العملاء
+            if (filtered.isEmpty)
+              AppCard(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 36,
+                  horizontal: 20,
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.people_outline_rounded,
+                      size: 42,
+                      color: AppColors.textMuted(context),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      all.isEmpty
+                          ? 'لا يوجد عملاء مسجلون بعد'
+                          : 'لا توجد نتائج مطابقة للبحث',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'اضغط "إضافة عميل" لفتح حساب جديد وتتبع الديون والسداد.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted(context),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final customer in filtered) ...[
+                _ClientRowCard(
+                  customer: customer,
+                  unit: unit,
+                  unitLabel: unitLabel,
+                  numFmt: _numFmt,
+                  onTap: () => _openAccountPage(customer),
+                  onQuickAdjust: () => _showQuickAdjustDialog(customer),
+                  onEdit: () => _showAddOrEditCustomerDialog(existing: customer),
+                  onDelete: () => _confirmDeleteCustomer(customer),
+                ),
+                const SizedBox(height: 12),
+              ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ClientRowCard extends ConsumerWidget {
+  const _ClientRowCard({
+    required this.customer,
+    required this.unit,
+    required this.unitLabel,
+    required this.numFmt,
+    required this.onTap,
+    required this.onQuickAdjust,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Customer customer;
+  final CurrencyUnit unit;
+  final String unitLabel;
+  final NumberFormat numFmt;
+  final VoidCallback onTap;
+  final VoidCallback onQuickAdjust;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final db = ref.watch(appDatabaseProvider);
+    final balDisp = CurrencyConverter.toDisplay(customer.balanceMru, unit);
+    final isNegative = customer.balanceMru < Decimal.zero;
+    final balanceColor = customer.balanceMru == Decimal.zero
+        ? AppColors.textMuted(context)
+        : (isNegative
+            ? AppColors.dangerColor(context)
+            : AppColors.okColor(context));
+
+    return StreamBuilder<List<GoldTransaction>>(
+      stream: db.watchCustomerTransactions(customer.id),
+      builder: (context, txSnap) {
+        final txCount = txSnap.data?.length ?? 0;
+        return AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          onTap: onTap,
+          child: Row(
+            children: [
+              // زر التسوية السريعة (+)
+              IconButton(
+                onPressed: onQuickAdjust,
+                tooltip: 'تسوية / إضافة حركة',
+                icon: const Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: AppColors.primary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 4),
+              // اسم العميل + شارة العدد + أيقونات التحكم الخفيفة
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            customer.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.recessedBg(context),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '$txCount',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textMuted(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _MiniIconBtn(
+                          icon: Icons.edit_outlined,
+                          onTap: onEdit,
+                        ),
+                        const SizedBox(width: 14),
+                        _MiniIconBtn(
+                          icon: Icons.delete_outline_rounded,
+                          onTap: onDelete,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              // الرصيد والعملة
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    numFmt.format(balDisp.abs().toDouble()),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: balanceColor,
+                    ),
+                  ),
+                  Text(
+                    unitLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted(context),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MiniIconBtn extends StatelessWidget {
+  const _MiniIconBtn({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Icon(icon, size: 17, color: AppColors.textMuted(context)),
+      ),
+    );
+  }
+}
+
+/// شاشة تفاصيل حساب العميل وكشف المعاملات الجدولي (مطابقة للقطة الشاشة الخامسة).
+class ClientAccountScreen extends ConsumerStatefulWidget {
+  const ClientAccountScreen({super.key, required this.customerId});
+
+  final String customerId;
+
+  @override
+  ConsumerState<ClientAccountScreen> createState() =>
+      _ClientAccountScreenState();
+}
+
+class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
+  static final _numFmt = NumberFormat('#,##0', 'en_US');
+  static final _dateFmt = DateFormat('dd/MM/yyyy', 'en_US');
+
+  final _searchCtrl = TextEditingController();
+  bool _busy = false;
+  bool _sortAsc = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _exportPdf(Customer customer) async {
+    setState(() => _busy = true);
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final unit = ref.read(currencyUnitProvider);
+      final history = await db.getCustomerTransactions(customer.id);
+      const pdf = PdfService();
+      final file = await pdf.generateCustomerStatement(
+        customer: customer,
+        history: history,
+        unit: unit,
+      );
+      await pdf.sharePdf(file, subject: 'كشف حساب — ${customer.fullName}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendReminder(Customer customer) async {
+    final client = SupabaseConfig.clientOrNull;
+    if (client == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('أضف مفاتيح Supabase لتفعيل الإرسال السحابي.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final unit = ref.read(currencyUnitProvider);
+      final balDisp = CurrencyConverter.toDisplay(customer.balanceMru, unit);
+      final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+      await client.functions.invoke(
+        'send-debt-alert',
+        body: {
+          'customer_name': customer.fullName,
+          'balance_text':
+              '${_numFmt.format(balDisp.abs().toDouble())} $unitCode',
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إرسال إشعار الرصيد بنجاح.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر إرسال الإشعار: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _adjustBalance(Customer customer) async {
+    final amountCtrl = TextEditingController();
+    var isPayment = true;
+    final unit = ref.read(currencyUnitProvider);
+    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('تسوية / تعديل الرصيد'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('سداد (له)')),
+                  ButtonSegment(value: false, label: Text('دين جديد (عليه)')),
+                ],
+                selected: {isPayment},
+                onSelectionChanged: (s) => setLocal(() => isPayment = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: 'المبلغ ($unitCode)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('تأكيد'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok == true) {
+      final raw = Decimal.tryParse(amountCtrl.text.trim());
+      if (raw != null && raw > Decimal.zero) {
+        final mru = CurrencyConverter.fromDisplay(raw, unit);
+        await ref.read(appDatabaseProvider).adjustCustomerBalance(
+              customerId: customer.id,
+              deltaMru: isPayment ? -mru : mru,
+            );
+      }
+    }
+    amountCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final db = ref.watch(appDatabaseProvider);
+    final unit = ref.watch(currencyUnitProvider);
+    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+    final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
+
+    return StreamBuilder<List<Customer>>(
+      stream: db.watchCustomers(),
+      builder: (context, custSnap) {
+        final customer = (custSnap.data ?? const [])
+            .where((c) => c.id == widget.customerId)
+            .firstOrNull;
+        if (customer == null) {
+          return const Scaffold(
+            body: Center(child: Text('العميل غير موجود')),
+          );
+        }
+
+        final balDisp = CurrencyConverter.toDisplay(customer.balanceMru, unit);
+        final isNeg = customer.balanceMru < Decimal.zero;
+        final balColor = customer.balanceMru == Decimal.zero
+            ? AppColors.textMuted(context)
+            : (isNeg
+                ? AppColors.dangerColor(context)
+                : AppColors.okColor(context));
+
+        return StreamBuilder<List<GoldTransaction>>(
+          stream: db.watchCustomerTransactions(customer.id),
+          builder: (context, txSnap) {
+            final rawTxs = List<GoldTransaction>.of(txSnap.data ?? const []);
+            if (_sortAsc) {
+              rawTxs.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+            }
+            final q = _searchCtrl.text.trim().toLowerCase();
+            final txs = q.isEmpty
+                ? rawTxs
+                : rawTxs.where((t) {
+                    return t.id.toLowerCase().contains(q) ||
+                        t.measuredKarat.toString().contains(q) ||
+                        t.weightGrams.toString().contains(q);
+                  }).toList();
+
+            return Scaffold(
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    // 1. الرأس العلوي: زر رجوع + الاسم + عدد العمليات
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          ),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  customer.fullName,
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '${rawTxs.length} معاملة',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textMuted(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 48),
+                        ],
+                      ),
+                    ),
+
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        children: [
+                          // 2. بطاقة ملخص الحساب (مطابقة للصورة 5)
+                          AppCard(
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 3.5,
+                                      height: 18,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Expanded(
+                                      child: Text(
+                                        'ملخص الحساب',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'تسوية الرصيد',
+                                      onPressed: () => _adjustBalance(customer),
+                                      icon: Icon(
+                                        Icons.edit_outlined,
+                                        size: 20,
+                                        color: AppColors.textMuted(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                AppRecessedBox(
+                                  radius: 14,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 20,
+                                    horizontal: 16,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        _numFmt.format(balDisp.abs().toDouble()),
+                                        style: TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w800,
+                                          color: balColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '$unitLabel (${customer.balanceMru >= Decimal.zero ? 'عليه للمحل' : 'له لدى المحل'})',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textMuted(context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // 3. شريط البحث + الفرز + الإرسال + تصدير PDF
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 44,
+                                  child: TextField(
+                                    controller: _searchCtrl,
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: InputDecoration(
+                                      hintText: 'بحث بالوزن أو العيار...',
+                                      prefixIcon: Icon(
+                                        Icons.search_rounded,
+                                        size: 20,
+                                        color: AppColors.textMuted(context),
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              AppSquareIconButton(
+                                icon: Icons.swap_vert_rounded,
+                                tooltip: 'ترتيب بالتاريخ',
+                                active: _sortAsc,
+                                onTap: () =>
+                                    setState(() => _sortAsc = !_sortAsc),
+                              ),
+                              const SizedBox(width: 8),
+                              AppSquareIconButton(
+                                icon: Icons.send_outlined,
+                                tooltip: 'إرسال إشعار بالرصيد',
+                                onTap: _busy
+                                    ? null
+                                    : () => _sendReminder(customer),
+                              ),
+                              const SizedBox(width: 8),
+                              AppSquareIconButton(
+                                icon: Icons.picture_as_pdf_outlined,
+                                tooltip: 'تصدير كشف حساب PDF',
+                                onTap:
+                                    _busy ? null : () => _exportPdf(customer),
                               ),
                             ],
                           ),
-                        ),
+
+                          const SizedBox(height: 16),
+
+                          // 4. جدول كشف الحساب النظيف (التاريخ | البيان | المبلغ | العيار)
+                          AppCard(
+                            padding: EdgeInsets.zero,
+                            radius: 18,
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 3,
+                                        child: Text(
+                                          'التاريخ',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textMuted(context),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 3,
+                                        child: Text(
+                                          'البيان',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textMuted(context),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 3,
+                                        child: Text(
+                                          'المبلغ ($unitCode)',
+                                          textAlign: TextAlign.end,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textMuted(context),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Divider(
+                                  height: 1,
+                                  color: AppColors.cardBorder(context),
+                                ),
+                                if (txs.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Text(
+                                      'لا توجد حركات مسجلة لهذا العميل حتى الآن.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textMuted(context),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  for (var i = 0; i < txs.length; i++) ...[
+                                    if (i > 0)
+                                      Divider(
+                                        height: 1,
+                                        color: AppColors.cardBorder(context),
+                                      ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 14,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              _dateFmt.format(txs[i].createdAt),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              '${txs[i].weightGrams} غ • عيار ${txs[i].measuredKarat}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              '+ ${_numFmt.format(CurrencyConverter.toDisplay(txs[i].totalMru, unit).toDouble())}',
+                                              textAlign: TextAlign.end,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                                color:
+                                                    AppColors.okColor(context),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: customers.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.receipt_long_outlined,
-                                size: 56, color: AppColors.gold),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'دفتر الديون فارغ حالياً',
-                              style: TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: () =>
-                                  _showAddCustomerDialog(context, ref),
-                              icon: const Icon(Icons.person_add_alt_1),
-                              label: const Text('إضافة أول عميل'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-                        itemCount: customers.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (context, idx) {
-                          final c = customers[idx];
-                          final disp =
-                              CurrencyConverter.toDisplay(c.balanceMru, unit);
-                          final isDebtor = c.balanceMru > Decimal.zero;
-                          final isCreditor = c.balanceMru < Decimal.zero;
-
-                          return Card(
-                            child: ListTile(
-                              onTap: () => _openCustomerDetails(context, ref, c),
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    AppColors.gold.withValues(alpha: 0.2),
-                                child: Text(
-                                  c.fullName.characters.first,
-                                  style: const TextStyle(
-                                    color: AppColors.gold,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                c.fullName,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
-                              ),
-                              subtitle: Text(c.phone ?? 'بدون رقم هاتف'),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${_numFmt.format(disp.abs().toDouble())} $unitCode',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: isDebtor
-                                          ? AppColors.ok
-                                          : isCreditor
-                                              ? AppColors.danger
-                                              : AppColors.muted,
-                                    ),
-                                  ),
-                                  Text(
-                                    isDebtor
-                                        ? 'عليه'
-                                        : isCreditor
-                                            ? 'له'
-                                            : 'مصفّر',
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _CustomerDetailSheet extends ConsumerStatefulWidget {
-  const _CustomerDetailSheet({required this.customer});
-
-  final Customer customer;
-
-  @override
-  ConsumerState<_CustomerDetailSheet> createState() =>
-      _CustomerDetailSheetState();
-}
-
-class _CustomerDetailSheetState extends ConsumerState<_CustomerDetailSheet> {
-  static final _numFmt = NumberFormat('#,##0.00', 'en_US');
-  static final _dateFmt = DateFormat('yyyy-MM-dd HH:mm');
-
-  final _amountCtrl = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _amountCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _adjustBalance({required bool isPaymentFromCustomer}) async {
-    final parsed = Decimal.tryParse(_amountCtrl.text.trim());
-    if (parsed == null || parsed <= Decimal.zero) return;
-
-    final unit = ref.read(currencyUnitProvider);
-    final mru = CurrencyConverter.fromDisplay(parsed, unit);
-    final delta = isPaymentFromCustomer ? -mru : mru;
-
-    await ref.read(appDatabaseProvider).adjustCustomerBalance(
-          customerId: widget.customer.id,
-          deltaMru: delta,
+            );
+          },
         );
-    if (!mounted) return;
-    Navigator.pop(context);
-  }
-
-  Future<void> _exportPdf() async {
-    setState(() => _busy = true);
-    try {
-      final db = ref.read(appDatabaseProvider);
-      final unit = ref.read(currencyUnitProvider);
-      final history = await db.getCustomerTransactions(widget.customer.id);
-      const pdf = PdfService();
-      final file = await pdf.generateCustomerStatement(
-        customer: widget.customer,
-        history: history,
-        unit: unit,
-      );
-      await pdf.sharePdf(
-        file,
-        subject: 'كشف حساب ${widget.customer.fullName}',
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _sendBrevoNotice() async {
-    final client = SupabaseConfig.clientOrNull;
-    final phone = widget.customer.phone?.trim();
-    if (client == null || phone == null || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تأكد من ربط Supabase وتوفر رقم هاتف العميل.'),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _busy = true);
-    try {
-      await client.functions.invoke(
-        'send-debt-notice',
-        body: {
-          'customer_id': widget.customer.id,
-          'channel': 'SMS',
-          'recipient': phone,
-        },
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم إرسال إشعار الرصيد عبر Brevo بنجاح.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذّر الإرسال: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final unit = ref.watch(currencyUnitProvider);
-    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-    final balanceDisp =
-        CurrencyConverter.toDisplay(widget.customer.balanceMru, unit);
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          20 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.customer.fullName,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'الرصيد الحالي: ${_numFmt.format(balanceDisp.abs().toDouble())} $unitCode '
-              '(${widget.customer.balanceMru >= Decimal.zero ? 'عليه' : 'له'})',
-              style: const TextStyle(
-                color: AppColors.gold,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _amountCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: 'مبلغ التسوية أو الإضافة ($unitCode)',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () =>
-                        _adjustBalance(isPaymentFromCustomer: true),
-                    child: const Text('تسجيل سداد (قبض)'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () =>
-                        _adjustBalance(isPaymentFromCustomer: false),
-                    child: const Text('إضافة دين جديد'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : _exportPdf,
-                    icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: const Text('كشف حساب PDF'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : _sendBrevoNotice,
-                    icon: const Icon(Icons.sms_outlined),
-                    label: const Text('إشعار عبر Brevo'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            FutureBuilder<List<GoldTransaction>>(
-              future: ref
-                  .read(appDatabaseProvider)
-                  .getCustomerTransactions(widget.customer.id),
-              builder: (context, snap) {
-                final items = snap.data ?? const [];
-                if (items.isEmpty) {
-                  return const Text(
-                    'لا توجد عمليات ذهب مرتبطة بهذا العميل بعد.',
-                    style: TextStyle(fontSize: 12),
-                  );
-                }
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 180),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: items.length,
-                    itemBuilder: (_, i) {
-                      final tx = items[i];
-                      final totalDisp =
-                          CurrencyConverter.toDisplay(tx.totalMru, unit);
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          '${tx.weightGrams}غ — عيار ${tx.measuredKarat}',
-                        ),
-                        subtitle: Text(_dateFmt.format(tx.createdAt)),
-                        trailing: Text(
-                          '${_numFmt.format(totalDisp.toDouble())} $unitCode',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
+      },
     );
   }
 }

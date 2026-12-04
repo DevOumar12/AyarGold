@@ -1,8 +1,8 @@
 import 'package:decimal/decimal.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/currency.dart';
@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../data/database.dart';
 import '../domain/gold_calculator.dart';
 import 'split_payment_screen.dart';
+import 'widgets/app_surface.dart';
 
 final _money = NumberFormat('#,##0.00', 'en_US');
 
@@ -19,11 +20,12 @@ String formatMoney(Decimal mru, CurrencyUnit unit) {
   return _money.format(shown.toDouble());
 }
 
-/// شاشة الشراء السريع (FR-UI-02):
-/// عرض السعر المرجعي لعيار 22 (API/يدوي + MRO/MRU)، حالة الدفعة المفتوحة،
-/// حقول الوزن والعيار الكسري، والانتقال إلى تقسيم الدفع.
+/// شاشة الشراء السريع للذهب (تُفتح من زر + المركزي أو من الوصول السريع).
 class QuickBuyScreen extends ConsumerStatefulWidget {
-  const QuickBuyScreen({super.key});
+  const QuickBuyScreen({super.key, this.asModalPage = false});
+
+  final bool asModalPage;
+
   @override
   ConsumerState<QuickBuyScreen> createState() => _QuickBuyScreenState();
 }
@@ -94,6 +96,9 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
       _weight.clear();
       _karat.clear();
       setState(() {});
+      if (widget.asModalPage) {
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -105,6 +110,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
     final db = ref.watch(appDatabaseProvider);
 
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+    final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
     final w = _parse(_weight.text);
     final k = _parse(_karat.text);
     final valid = GoldCalculator.isValidInput(weight: w, karat: k);
@@ -112,7 +118,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
         ? GoldCalculator.total(weightGrams: w!, karat: k!, base22Price: base22)
         : null;
 
-    return StreamBuilder<List<GoldBatche>>(
+    final body = StreamBuilder<List<GoldBatche>>(
       stream: db.watchBatches(),
       builder: (context, batchSnap) {
         final openBatches = (batchSnap.data ?? const [])
@@ -145,140 +151,195 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                 : 0.0;
 
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'شراء ذهب',
-                      style: Theme.of(context).appBarTheme.titleTextStyle,
-                    ),
-                    Chip(
-                      avatar: Icon(
-                        pricingSource == PricingSource.api
-                            ? Icons.cloud_done_outlined
-                            : Icons.edit_outlined,
-                        size: 16,
-                        color: AppColors.gold,
-                      ),
-                      label: Text(
-                        '${pricingSource == PricingSource.api ? 'API' : 'يدوي'} • $unitCode',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _Card(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'سعر غرام عيار 22',
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                      Text(
-                        '${formatMoney(base22, unit)} $unitCode',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.gold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // حالة الدفعة المفتوحة (FR-UI-02)
-                _Card(
+                // 1. بطاقة السعر المرجعي والدفعة النشطة
+                AppCard(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            activeBatch == null
-                                ? 'الدفعة المفتوحة: ستُنشأ تلقائياً (500g)'
-                                : 'الدفعة: ${activeBatch.name}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          const AppIconBadge(
+                            icon: Icons.scale_rounded,
+                            color: AppColors.primary,
                           ),
-                          if (openBatches.length > 1)
-                            DropdownButton<String>(
-                              value: activeBatch!.id,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                for (final b in openBatches)
-                                  DropdownMenuItem(
-                                    value: b.id,
-                                    child: Text(b.name),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'السعر المرجعي (عيار 22)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted(context),
                                   ),
+                                ),
+                                Text(
+                                  '${formatMoney(base22, unit)} $unitCode / غ',
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
                               ],
-                              onChanged: (id) =>
-                                  setState(() => _selectedBatchId = id),
                             ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.recessedBg(context),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${pricingSource == PricingSource.api ? 'API' : 'يدوي'} • $unitCode',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textMuted(context),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       if (activeBatch != null) ...[
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: batchProgress,
-                            minHeight: 7,
-                            color: batchProgress >= 1.0
-                                ? AppColors.ok
-                                : AppColors.gold,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${currentBatchWeight.toStringAsFixed(2)} / ${activeBatch.targetGrams} غرام',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
+                        const SizedBox(height: 14),
+                        AppRecessedBox(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'الدفعة: ${activeBatch.name}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${currentBatchWeight.toStringAsFixed(1)} / ${activeBatch.targetGrams} غ',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textMuted(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: batchProgress,
+                                  minHeight: 6,
+                                  backgroundColor:
+                                      AppColors.cardBorder(context),
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                _field('الوزن (غرام)', _weight),
-                const SizedBox(height: 14),
-                _field('العيار الكسري (مثال: 22.08)', _karat),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.gold.withValues(alpha: 0.14),
-                    border: Border.all(color: AppColors.gold),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
+
+                const SizedBox(height: 16),
+
+                // 2. بطاقة إدخال الوزن والعيار
+                AppCard(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'المجموع ($unitCode)',
-                        style: const TextStyle(color: AppColors.muted),
+                      Row(
+                        children: [
+                          Container(
+                            width: 3.5,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'بيانات القطعة الذهبية',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        total == null ? '—' : formatMoney(total, unit),
-                        style: const TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.gold,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                      const SizedBox(height: 14),
+                      _NumberField(
+                        controller: _weight,
+                        label: 'الوزن (غرام)',
+                        hint: '659.4',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: 12),
+                      _NumberField(
+                        controller: _karat,
+                        label: 'العيار المقاس (0 - 24)',
+                        hint: '22.08',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // صندوق الإجمالي الغائر (مطابق لملخص الحساب)
+                      AppRecessedBox(
+                        radius: 16,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 20,
+                          horizontal: 16,
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'الإجمالي المستحق',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textMuted(context),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              total == null ? '—' : formatMoney(total, unit),
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                color: total == null
+                                    ? AppColors.textMuted(context)
+                                    : AppColors.okColor(context),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              unitLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted(context),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
+
                 const SizedBox(height: 20),
-                FilledButton(
+
+                FilledButton.icon(
                   onPressed: valid
                       ? () => _goToPayment(
                             openBatches: openBatches,
@@ -289,7 +350,8 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                             totalMru: total!,
                           )
                       : null,
-                  child: const Text('التالي: تقسيم الدفع'),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('المتابعة إلى تقسيم الدفع'),
                 ),
               ],
             );
@@ -297,42 +359,47 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
         );
       },
     );
-  }
 
-  Widget _field(String label, TextEditingController c) {
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(color: AppColors.muted)),
-          TextField(
-            controller: c,
-            onChanged: (_) => setState(() {}),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-            ],
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              hintText: '0',
-            ),
-          ),
-        ],
+    if (!widget.asModalPage) return body;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('شراء ذهب'),
       ),
+      body: SafeArea(child: body),
     );
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
+class _NumberField extends StatelessWidget {
+  const _NumberField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
   @override
-  Widget build(BuildContext context) =>
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+      ],
+      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+      ),
+    );
+  }
 }

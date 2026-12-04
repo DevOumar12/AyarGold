@@ -106,7 +106,7 @@ class PdfService {
               children: [
                 pw.Text(
                   'اسم العميل: ${customer.fullName}',
-                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
+                  style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
                 ),
                 if (customer.phone != null && customer.phone!.isNotEmpty)
                   pw.Text('الهاتف: ${customer.phone}'),
@@ -127,14 +127,14 @@ class PdfService {
           pw.SizedBox(height: 16),
           pw.Text(
             'سجل المعاملات (${history.length})',
-            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 8),
           if (history.isEmpty)
             pw.Text('لا توجد معاملات مسجلة لهذا العميل حتى الآن.')
           else
             pw.TableHelper.fromTextArray(
-              headerStyle: pw.TextStyle(
+              headerStyle: const pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
               ),
@@ -200,7 +200,7 @@ class PdfService {
         build: (ctx) => [
           pw.Text(
             '$shopName — تقرير الدفعة: ${batch.name}',
-            style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 8),
           pw.Text('الحالة: ${batch.status == 'CLOSED' ? 'مغلقة' : 'مفتوحة'}'),
@@ -340,7 +340,7 @@ class PdfService {
             if (customerName != null) pw.Text('العميل / المورد: $customerName'),
             pw.SizedBox(height: 12),
             pw.TableHelper.fromTextArray(
-              headerStyle: pw.TextStyle(
+              headerStyle: const pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
               ),
@@ -365,7 +365,7 @@ class PdfService {
             pw.SizedBox(height: 18),
             pw.Text(
               'تفاصيل الدفع:',
-              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+              style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
@@ -394,14 +394,14 @@ class PdfService {
                 children: [
                   pw.Text(
                     'المبلغ الإجمالي:',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 15,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                   pw.Text(
                     '${_numFmt.format(totalDisp.toDouble())} $unitCode',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 16,
                       fontWeight: pw.FontWeight.bold,
                     ),
@@ -424,6 +424,8 @@ class PdfService {
 
   /// مشاركة ملف PDF عبر واتساب أو البريد الإلكتروني أو أي تطبيق آخر (FR-CM-02).
   Future<void> sharePdf(File file, {String? subject}) async {
-    await Share.shareXFiles([XFile(file.path)], subject: subject);
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], subject: subject),
+    );
   }
 }

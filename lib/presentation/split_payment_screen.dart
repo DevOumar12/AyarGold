@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' as drift;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -440,7 +440,8 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                           ],
                         ),
                         DropdownButtonFormField<String>(
-                          value: _selectedCustomerId,
+                          key: ValueKey(_selectedCustomerId),
+                          initialValue: _selectedCustomerId,
                           hint: const Text('اختر العميل من دفتر الديون'),
                           items: [
                             for (final c in customers)

@@ -1,16 +1,16 @@
 import 'package:decimal/decimal.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
+import 'package:material_ui/material_ui.dart';
 
 import '../core/currency.dart';
 import '../core/providers.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import 'admin/admin_panel_screen.dart';
+import 'widgets/app_surface.dart';
 
-/// شاشة الإعدادات الشاملة (FR-UI-06):
-/// بيانات المحل، العملة MRO/MRU، مصدر التسعير API/يدوي، الوضع الداكن، البصمة، والمزامنة.
+/// شاشة الإعدادات بتصميم الصفوف الكبسولية الفردية (مطابقة للقطتي الإعدادات فاتح/داكن).
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -68,9 +68,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _customFxCtrl.text = row['manual_usd_to_mru'].toString();
           }
         }
-      } catch (_) {
-        // Offline-first: ignore network error when loading remote profile
-      }
+      } catch (_) {}
     }
 
     if (!mounted) return;
@@ -118,48 +116,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'phone': _phoneCtrl.text.trim(),
         'currency_type': unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
         'pricing_source': source == PricingSource.api ? 'API' : 'MANUAL',
-        'manual_base_22k': base22Mru.toString(),
+        'manual_price_22k_mru': base22Mru.toString(),
         'manual_usd_to_mru': customFx?.toString(),
         'batch_target_grams': _batchTargetGrams,
-        'is_dark_mode': isDark,
-        'biometric_enabled': _biometricEnabled,
+        'dark_mode': isDark,
       });
-      _snack('تم حفظ بيانات وإعدادات المحل بنجاح.');
+      _snack('تم حفظ إعدادات المحل ومزامنتها.');
     } catch (e) {
-      _snack('تعذّر الحفظ السحابي حالياً: $e');
+      _snack('تعذّر الحفظ السحابي: $e');
     } finally {
       if (mounted) setState(() => _savingProfile = false);
     }
   }
 
-  void _applyManualBase22() {
-    final parsed = Decimal.tryParse(_manual22kCtrl.text.trim());
-    if (parsed == null || parsed <= Decimal.zero) {
-      _snack('يرجى إدخال سعر صحيح أكبر من الصفر.');
-      return;
-    }
-    final unit = ref.read(currencyUnitProvider);
-    final mru = CurrencyConverter.fromDisplay(parsed, unit);
-    ref.read(base22MruProvider.notifier).state = mru;
-    _snack('تم تحديث السعر اليدوي لعيار 22 بنجاح.');
-  }
-
-  Future<void> _refreshApiRate() async {
+  Future<void> _refreshLiveRate() async {
     setState(() => _refreshingRate = true);
     try {
       final snapshot = await ref.read(marketRateServiceProvider).refreshNow();
-      if (snapshot == null) {
-        _snack('لم يتم ربط Supabase بعد أو لا يوجد اتصال.');
-        return;
+      if (snapshot != null) {
+        ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
+        final unit = ref.read(currencyUnitProvider);
+        _manual22kCtrl.text =
+            CurrencyConverter.toDisplay(snapshot.base22kMru, unit).toString();
+        ref.invalidate(latestMarketRateProvider);
+        _snack('تم تحديث السعر العالمي لعيار 22 بنجاح.');
+      } else {
+        _snack('السعر التلقائي يتطلب تفعيل Supabase Edge Function.');
       }
-      final customFx = Decimal.tryParse(_customFxCtrl.text.trim());
-      final effective22k = (customFx != null && customFx > Decimal.zero)
-          ? snapshot.base22kWithCustomFx(customFx)
-          : snapshot.base22kMru;
-
-      ref.read(base22MruProvider.notifier).state = effective22k;
-      ref.invalidate(latestMarketRateProvider);
-      _snack('تم تحديث السعر العالمي بنجاح.');
     } catch (e) {
       _snack('تعذّر تحديث السعر: $e');
     } finally {
@@ -167,369 +150,399 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _toggleBiometric(bool value) async {
-    if (value && _biometricAvailable) {
-      final verified = await ref.read(biometricServiceProvider).authenticate(
-            reason: 'أكّد بصمتك لتفعيل قفل التطبيق',
-          );
-      if (!verified) return;
-    }
-    await ref.read(secureStorageProvider).setBiometricEnabled(value);
-    if (!mounted) return;
-    setState(() => _biometricEnabled = value);
-    _snack(value ? 'تم تفعيل قفل البصمة.' : 'تم إيقاف قفل البصمة.');
-  }
-
-  Future<void> _runSync({required bool pull}) async {
+  Future<void> _syncNow() async {
     setState(() => _syncing = true);
     try {
-      final sync = ref.read(syncServiceProvider);
-      final res = pull ? await sync.pullFromCloud() : await sync.syncPending();
+      final res = await ref.read(syncServiceProvider).syncPending();
       if (!res.isOk) {
-        _snack(res.error ?? 'تعذّرت المزامنة.');
-      } else if (pull) {
-        _snack('تم استرجاع ${res.pulledRecords} سجل من السحابة بنجاح.');
+        _snack('تعذّرت المزامنة: ${res.error}');
       } else {
+        final total = res.uploadedTransactions + res.pulledRecords;
         _snack(
-          'تمت المزامنة: ${res.uploadedTransactions} معاملة و ${res.uploadedReceipts} إيصال.',
+          total > 0
+              ? 'تمت مزامنة $total سجل مع السحابة بنجاح.'
+              : 'البيانات متزامنة بالكامل.',
         );
       }
+    } catch (e) {
+      _snack('تعذّرت المزامنة: $e');
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final unit = ref.watch(currencyUnitProvider);
-    final pricingSource = ref.watch(pricingSourceProvider);
-    final isDark = ref.watch(isDarkModeProvider);
-    final base22Mru = ref.watch(base22MruProvider);
-    final rateAsync = ref.watch(latestMarketRateProvider);
-    final sub = ref.watch(mySubscriptionProvider).valueOrNull;
-    final currentUser = ref.read(authRepositoryProvider).currentUser;
+  Future<void> _toggleBiometric(bool enabled) async {
+    if (enabled && _biometricAvailable) {
+      final ok = await ref.read(biometricServiceProvider).authenticate();
+      if (!ok) {
+        _snack('لم يتم التحقق من البصمة.');
+        return;
+      }
+    }
+    await ref.read(secureStorageProvider).setBiometricEnabled(enabled);
+    if (mounted) setState(() => _biometricEnabled = enabled);
+  }
 
-    final fmt = NumberFormat('#,##0.00', 'en_US');
-    final display22k = CurrencyConverter.toDisplay(base22Mru, unit);
-    final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة (MRO)' : 'أوقية جديدة (MRU)';
+  void _openAccountSheet() {
+    final user = SupabaseConfig.clientOrNull?.auth.currentUser;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'إدارة الحساب والمحل',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _shopCtrl,
+                decoration: const InputDecoration(labelText: 'اسم المحل'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ownerCtrl,
+                decoration: const InputDecoration(labelText: 'اسم التاجر'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _savingProfile
+                    ? null
+                    : () async {
+                        Navigator.pop(ctx);
+                        await _saveMerchantProfile();
+                      },
+                child: const Text('حفظ بيانات المحل'),
+              ),
+              if (user != null) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await ref.read(authRepositoryProvider).signOut();
+                  },
+                  icon: Icon(Icons.logout, color: AppColors.dangerColor(context)),
+                  label: Text(
+                    'تسجيل الخروج',
+                    style: TextStyle(color: AppColors.dangerColor(context)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // 1. بطاقة العملة ومصدر التسعير
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+  void _openCurrencyAndPricingSheet() {
+    final numFmt = NumberFormat('#,##0.00', 'en_US');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Consumer(
+        builder: (ctx, ref, _) {
+          final unit = ref.watch(currencyUnitProvider);
+          final source = ref.watch(pricingSourceProvider);
+          final base22Mru = ref.watch(base22MruProvider);
+          final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+          final base22Disp = CurrencyConverter.toDisplay(base22Mru, unit);
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'العملة والتسعير المرجعي (عيار 22)',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    'العملة وتسعير عيار 22',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   SegmentedButton<CurrencyUnit>(
                     segments: const [
                       ButtonSegment(
                         value: CurrencyUnit.mro,
-                        label: Text('قديمة (MRO)'),
+                        label: Text('أوقية قديمة (MRO)'),
                       ),
                       ButtonSegment(
                         value: CurrencyUnit.mru,
-                        label: Text('جديدة (MRU)'),
+                        label: Text('أوقية جديدة (MRU)'),
                       ),
                     ],
                     selected: {unit},
-                    onSelectionChanged: (set) {
-                      final next = set.first;
+                    onSelectionChanged: (s) {
+                      final next = s.first;
                       ref.read(currencyUnitProvider.notifier).state = next;
                       _manual22kCtrl.text =
                           CurrencyConverter.toDisplay(base22Mru, next)
                               .toString();
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   SegmentedButton<PricingSource>(
                     segments: const [
                       ButtonSegment(
                         value: PricingSource.api,
-                        icon: Icon(Icons.cloud_sync_outlined),
-                        label: Text('تلقائي (API)'),
+                        label: Text('سعر السوق (API)'),
                       ),
                       ButtonSegment(
                         value: PricingSource.manual,
-                        icon: Icon(Icons.edit_outlined),
-                        label: Text('يدوي'),
+                        label: Text('تسعير يدوي'),
                       ),
                     ],
-                    selected: {pricingSource},
-                    onSelectionChanged: (set) {
-                      ref.read(pricingSourceProvider.notifier).state = set.first;
-                    },
+                    selected: {source},
+                    onSelectionChanged: (s) =>
+                        ref.read(pricingSourceProvider.notifier).state = s.first,
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.gold.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.gold.withValues(alpha: 0.4),
-                      ),
-                    ),
+                  AppRecessedBox(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('سعر الغرام الحالي (عيار 22):'),
                         Text(
-                          '${fmt.format(display22k.toDouble())} ${unit == CurrencyUnit.mro ? 'MRO' : 'MRU'}',
+                          'السعر المرجعي الحالي (22K)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted(context),
+                          ),
+                        ),
+                        Text(
+                          '${numFmt.format(base22Disp.toDouble())} $unitCode',
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
                             fontSize: 16,
-                            color: AppColors.gold,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  if (pricingSource == PricingSource.api) ...[
-                    rateAsync.when(
-                      data: (snap) => snap == null
-                          ? const Text(
-                              'لم يتم جلب سعر سحابي بعد — تُستخدم القيمة الافتراضية.',
-                              style: TextStyle(fontSize: 13),
-                            )
-                          : Text(
-                              'الأونصة: \$${snap.xauUsd}  •  الصرف: ${snap.usdToMru} MRU',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                      loading: () => const LinearProgressIndicator(),
-                      error: (_, __) => const Text('تعذّر قراءة آخر سعر مخزّن.'),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _customFxCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(
-                        labelText: 'تعديل سعر صرف الدولار (السوق الموازي — اختياري)',
-                        hintText: 'مثال: 41.50 MRU',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _refreshingRate ? null : _refreshApiRate,
-                      icon: const Icon(Icons.refresh),
-                      label: Text(
-                        _refreshingRate
-                            ? 'جاري التحديث...'
-                            : 'تحديث السعر العالمي الآن',
-                      ),
-                    ),
-                  ] else ...[
+                  const SizedBox(height: 12),
+                  if (source == PricingSource.manual) ...[
                     TextField(
                       controller: _manual22kCtrl,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: 'السعر اليدوي لغرام عيار 22 ($unitLabel)',
+                        labelText: 'سعر غرام عيار 22 ($unitCode)',
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: _applyManualBase22,
-                      child: const Text('تطبيق السعر اليدوي'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 2. بطاقة بيانات المحل والدفعة
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'بيانات المحل والسبائك',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _shopCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم المحل',
-                      prefixIcon: Icon(Icons.storefront_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _ownerCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم صاحب المحل',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الهاتف',
-                      prefixIcon: Icon(Icons.phone_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text('الوزن المستهدف للدفعة (السبيكة):'),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [500.0, 1000.0].map((grams) {
-                      return ChoiceChip(
-                        label: Text(grams == 1000 ? '1 كغ (1000g)' : '500 غرام'),
-                        selected: _batchTargetGrams == grams,
-                        onSelected: (_) =>
-                            setState(() => _batchTargetGrams = grams),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: _savingProfile ? null : _saveMerchantProfile,
-                    child: Text(
-                      _savingProfile ? 'جاري الحفظ...' : 'حفظ بيانات المحل',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 3. المظهر والأمان
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.dark_mode_outlined),
-                  title: const Text('الوضع الداكن (Dark Mode)'),
-                  subtitle: const Text('ألوان مريحة للعين داخل المحل'),
-                  value: isDark,
-                  onChanged: (v) =>
-                      ref.read(isDarkModeProvider.notifier).state = v,
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.fingerprint),
-                  title: const Text('قفل التطبيق بالبصمة / FaceID'),
-                  subtitle: Text(
-                    _biometricAvailable
-                        ? 'حماية الوصول إلى الحسابات ودفتر الديون'
-                        : 'غير مدعوم على هذا الجهاز حالياً',
-                  ),
-                  value: _biometricEnabled,
-                  onChanged: _biometricAvailable ? _toggleBiometric : null,
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 4. المزامنة السحابية والحساب
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'المزامنة السحابية والنسخ الاحتياطي',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed:
-                              _syncing ? null : () => _runSync(pull: false),
-                          icon: const Icon(Icons.cloud_upload_outlined),
-                          label: const Text('رفع المعلق'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed:
-                              _syncing ? null : () => _runSync(pull: true),
-                          icon: const Icon(Icons.cloud_download_outlined),
-                          label: const Text('استرجاع النسخة'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (currentUser != null) ...[
-                    if (sub != null) ...[
-                      const SizedBox(height: 12),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.verified_user_outlined,
-                            color: AppColors.gold),
-                        title: Text(
-                          sub.isAdmin
-                              ? 'حساب مدير النظام (ADMIN)'
-                              : 'اشتراك المحل: ${sub.planLabel}',
-                        ),
-                        subtitle: Text(
-                          sub.isAdmin
-                              ? 'صلاحية كاملة لإدارة جميع المحلات'
-                              : 'متبقي ${sub.daysRemaining} يوم',
-                        ),
-                      ),
-                    ],
-                    if (sub?.isAdmin == true) ...[
-                      const SizedBox(height: 6),
-                      FilledButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const AdminPanelScreen(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.admin_panel_settings_outlined),
-                        label: const Text('لوحة إدارة المحلات والاشتراكات'),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    TextButton.icon(
-                      onPressed: () async {
-                        await ref.read(authRepositoryProvider).signOut();
+                      onPressed: () {
+                        final parsed = Decimal.tryParse(
+                          _manual22kCtrl.text.trim().replaceAll(',', '.'),
+                        );
+                        if (parsed != null && parsed > Decimal.zero) {
+                          ref.read(base22MruProvider.notifier).state =
+                              CurrencyConverter.fromDisplay(parsed, unit);
+                          Navigator.pop(ctx);
+                          _snack('تم تحديث السعر اليدوي لعيار 22.');
+                        }
                       },
-                      icon: const Icon(Icons.logout, color: AppColors.danger),
-                      label: const Text(
-                        'تسجيل الخروج',
-                        style: TextStyle(color: AppColors.danger),
-                      ),
+                      child: const Text('اعتماد السعر اليدوي'),
                     ),
-                  ],
+                  ] else
+                    FilledButton.icon(
+                      onPressed: _refreshingRate
+                          ? null
+                          : () async {
+                              Navigator.pop(ctx);
+                              await _refreshLiveRate();
+                            },
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('تحديث السعر العالمي الآن'),
+                    ),
                 ],
               ),
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = ref.watch(currencyUnitProvider);
+    final isDark = ref.watch(isDarkModeProvider);
+    final sub = ref.watch(mySubscriptionProvider).valueOrNull;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+      children: [
+        // 1. بطاقة عنوان الإعدادات (مطابقة للقطتي 2 و 3)
+        const AppCard(
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          child: Row(
+            children: [
+              AppIconBadge(
+                icon: Icons.settings_rounded,
+                color: AppColors.primary,
+                size: 44,
+                iconSize: 24,
+              ),
+              SizedBox(width: 14),
+              Text(
+                'الإعدادات',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // 2. صفوف الإعدادات الكبسولية الفردية
+        _SettingsPillRow(
+          icon: Icons.person_outline_rounded,
+          iconColor: AppColors.gold,
+          title: 'إدارة الحساب والاشتراك',
+          onTap: _openAccountSheet,
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
+          icon: Icons.monetization_on_outlined,
+          iconColor: AppColors.okColor(context),
+          title: 'العملة وتسعير عيار 22',
+          trailingText: unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
+          onTap: _openCurrencyAndPricingSheet,
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
+          icon: Icons.cloud_upload_outlined,
+          iconColor: AppColors.primary,
+          title: 'النسخ الاحتياطي والمزامنة السحابية',
+          trailingText: _syncing ? 'جاري...' : null,
+          onTap: _syncing ? null : _syncNow,
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
+          icon: Icons.palette_outlined,
+          iconColor: const Color(0xFF6366F1),
+          title: 'المظهر (الوضع الداكن)',
+          trailing: Switch(
+            value: isDark,
+            activeTrackColor: AppColors.primary,
+            onChanged: (v) => ref.read(isDarkModeProvider.notifier).state = v,
+          ),
+          onTap: () => ref.read(isDarkModeProvider.notifier).state = !isDark,
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
+          icon: Icons.fingerprint_rounded,
+          iconColor: const Color(0xFF0EA5E9),
+          title: 'الأمان والقفل بالبصمة',
+          trailing: Switch(
+            value: _biometricEnabled,
+            activeTrackColor: AppColors.primary,
+            onChanged: _toggleBiometric,
+          ),
+          onTap: () => _toggleBiometric(!_biometricEnabled),
+        ),
+        if (sub?.isAdmin == true) ...[
+          const SizedBox(height: 10),
+          _SettingsPillRow(
+            icon: Icons.admin_panel_settings_outlined,
+            iconColor: AppColors.gold,
+            title: 'لوحة إدارة الاشتراكات',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AdminPanelScreen()),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SettingsPillRow extends StatelessWidget {
+  const _SettingsPillRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    this.trailingText,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? trailingText;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      onTap: onTap,
+      child: Row(
+        children: [
+          AppIconBadge(
+            icon: icon,
+            color: iconColor,
+            size: 38,
+            iconSize: 20,
+            circular: true,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (trailingText != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.recessedBg(context),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                trailingText!,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textMuted(context),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          trailing ??
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textMuted(context),
+              ),
         ],
       ),
     );
