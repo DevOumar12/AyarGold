@@ -62,17 +62,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
+      final cleanEmail = _emailCtrl.text.trim().toLowerCase();
+      // تصفير بيانات الملف الشخصي المحملة في الذاكرة قبل الدخول لحساب جديد
+      ref.read(merchantProfileProvider.notifier).state =
+          const MerchantProfileState();
+
       if (SupabaseConfig.isInitialized) {
         await ref.read(authRepositoryProvider).signIn(
-              email: _emailCtrl.text,
+              email: cleanEmail,
               password: _passwordCtrl.text,
             );
         await ref.read(syncServiceProvider).pullFromCloud();
       } else {
-        // تسجيل دخول محلي عند عدم تمرير مفاتيح السحابة
+        // تسجيل دخول محلي معزول حسب البريد الإلكتروني
         final storage = ref.read(secureStorageProvider);
-        await storage.saveLastEmail(_emailCtrl.text.trim());
+        await storage.saveLastEmail(cleanEmail);
         await storage.saveSessionToken('local_session');
+        ref.read(localActiveEmailProvider.notifier).state = cleanEmail;
       }
       if (!mounted) return;
       ref.read(localAuthenticatedProvider.notifier).state = true;
@@ -88,8 +94,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final ok = await ref.read(biometricServiceProvider).authenticate();
     if (!mounted) return;
     if (ok) {
-      final token = await ref.read(secureStorageProvider).readSessionToken();
+      final storage = ref.read(secureStorageProvider);
+      final token = await storage.readSessionToken();
+      final lastEmail = await storage.readLastEmail();
       if (token != null || !SupabaseConfig.isInitialized) {
+        ref.read(merchantProfileProvider.notifier).state =
+            const MerchantProfileState();
+        if (!SupabaseConfig.isInitialized && lastEmail != null) {
+          ref.read(localActiveEmailProvider.notifier).state =
+              lastEmail.trim().toLowerCase();
+        }
         ref.read(localAuthenticatedProvider.notifier).state = true;
         widget.onAuthenticated?.call();
       } else {

@@ -95,6 +95,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           await ref
               .read(secureStorageProvider)
               .saveSessionToken('local_session');
+          if (!SupabaseConfig.isInitialized) {
+            ref.read(localActiveEmailProvider.notifier).state =
+                widget.recipient.trim().toLowerCase();
+          }
           ref.read(localAuthenticatedProvider.notifier).state = true;
         }
         if (!mounted) return;

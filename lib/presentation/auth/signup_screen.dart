@@ -55,45 +55,51 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       _error = null;
     });
     try {
+      final cleanEmail = _emailCtrl.text.trim().toLowerCase();
       final storage = ref.read(secureStorageProvider);
-      await storage.saveProfileFields(
-        ownerName: _ownerCtrl.text.trim(),
-        shopName: _shopCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
-        companyEmail: _emailCtrl.text.trim(),
-        address: '',
-      );
-      await storage.saveLastEmail(_emailCtrl.text.trim());
-      ref.read(merchantProfileProvider.notifier).state = MerchantProfileState(
-        ownerName: _ownerCtrl.text.trim(),
-        shopName: _shopCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
-        companyEmail: _emailCtrl.text.trim(),
-      );
+      var newUserKey = cleanEmail;
 
       var ttl = 180;
       if (SupabaseConfig.isInitialized) {
         final repo = ref.read(authRepositoryProvider);
         final user = await repo.signUp(
-          email: _emailCtrl.text,
+          email: cleanEmail,
           password: _passwordCtrl.text,
           shopName: _shopCtrl.text,
           ownerName: _ownerCtrl.text,
           phone: _phoneCtrl.text,
         );
+        newUserKey = user.id;
         ttl = await repo.sendOtp(
-          recipient: _emailCtrl.text,
+          recipient: cleanEmail,
           channel: OtpChannel.email,
           purpose: OtpPurpose.signup,
           userId: user.id,
         );
       }
 
+      // حفظ بيانات الحساب الجديد تحت معرّفه الخاص فقط (بدون المساس بأي حساب آخر)
+      await storage.saveProfileFields(
+        newUserKey,
+        ownerName: _ownerCtrl.text.trim(),
+        shopName: _shopCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim(),
+        companyEmail: cleanEmail,
+        address: '',
+      );
+      await storage.saveLastEmail(cleanEmail);
+      ref.read(merchantProfileProvider.notifier).state = MerchantProfileState(
+        ownerName: _ownerCtrl.text.trim(),
+        shopName: _shopCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim(),
+        companyEmail: cleanEmail,
+      );
+
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) => OtpVerificationScreen(
-            recipient: _emailCtrl.text.trim(),
+            recipient: cleanEmail,
             channel: OtpChannel.email,
             purpose: OtpPurpose.signup,
             initialSeconds: ttl,

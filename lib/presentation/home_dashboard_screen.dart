@@ -39,43 +39,34 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
   bool _hideSummary = false;
   bool _hideQuickAccess = false;
   bool _hideRecent = false;
+  String? _hydratedUserKey;
 
-  @override
-  void initState() {
-    super.initState();
-    _hydrateLocalProfile();
-  }
-
-  Future<void> _hydrateLocalProfile() async {
+  Future<void> _hydrateLocalProfile(String userKey) async {
+    _hydratedUserKey = userKey;
     try {
       final storage = ref.read(secureStorageProvider);
-      final fields = await storage.readProfileFields();
-      final avatar = await storage.readAvatarPath();
-      if (!mounted) return;
-      final current = ref.read(merchantProfileProvider);
-      if (current.ownerName.isEmpty &&
-          current.shopName.isEmpty &&
-          current.avatarPath == null) {
-        ref.read(merchantProfileProvider.notifier).state = MerchantProfileState(
-          ownerName: fields['owner_name'] ?? '',
-          shopName: fields['shop_name'] ?? '',
-          phone: fields['phone'] ?? '',
-          companyEmail: fields['company_email'] ?? '',
-          address: fields['address'] ?? '',
-          avatarPath: avatar,
-        );
-      }
+      final fields = await storage.readProfileFields(userKey);
+      final avatar = await storage.readAvatarPath(userKey);
+      if (!mounted || _hydratedUserKey != userKey) return;
+      ref.read(merchantProfileProvider.notifier).state = MerchantProfileState(
+        ownerName: fields['owner_name'] ?? '',
+        shopName: fields['shop_name'] ?? '',
+        phone: fields['phone'] ?? '',
+        companyEmail: fields['company_email'] ?? '',
+        address: fields['address'] ?? '',
+        avatarPath: avatar,
+      );
     } catch (_) {}
   }
 
-  String _displayName(MerchantProfileState profile) {
+  String _displayName(MerchantProfileState profile, String? localEmail) {
     if (profile.ownerName.isNotEmpty) return profile.ownerName;
     if (profile.shopName.isNotEmpty) return profile.shopName;
     final user = SupabaseConfig.clientOrNull?.auth.currentUser;
     final meta = user?.userMetadata;
     final full = (meta?['owner_name'] ?? meta?['shop_name'])?.toString().trim();
     if (full != null && full.isNotEmpty) return full;
-    final email = user?.email;
+    final email = user?.email ?? localEmail;
     if (email != null && email.contains('@')) {
       return email.split('@').first;
     }
@@ -84,12 +75,17 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final userKey = ref.watch(activeUserKeyProvider);
+    if (_hydratedUserKey != userKey) {
+      Future.microtask(() => _hydrateLocalProfile(userKey));
+    }
     final db = ref.watch(appDatabaseProvider);
     final unit = ref.watch(currencyUnitProvider);
     final base22Mru = ref.watch(base22MruProvider);
     final profile = ref.watch(merchantProfileProvider);
+    final localEmail = ref.watch(localActiveEmailProvider);
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-    final name = _displayName(profile);
+    final name = _displayName(profile, localEmail);
     final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'ع';
     final avatarPath = profile.avatarPath;
     final hasAvatar =

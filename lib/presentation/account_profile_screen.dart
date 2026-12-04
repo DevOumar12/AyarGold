@@ -42,9 +42,10 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
   Future<void> _loadProfile() async {
     final storage = ref.read(secureStorageProvider);
     final bio = ref.read(biometricServiceProvider);
+    final userKey = ref.read(activeUserKeyProvider);
 
-    final localFields = await storage.readProfileFields();
-    final localAvatar = await storage.readAvatarPath();
+    final localFields = await storage.readProfileFields(userKey);
+    final localAvatar = await storage.readAvatarPath(userKey);
     final bioEnabled = await storage.isBiometricEnabled();
     final bioAvailable = await bio.isAvailable();
 
@@ -55,6 +56,7 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
     _addressCtrl.text = localFields['address'] ?? '';
     _avatarPath = localAvatar;
 
+    // في الوضع السحابي: بيانات حساب المستخدم الحالي من Supabase لها الأولوية دائماً
     final client = SupabaseConfig.clientOrNull;
     final user = client?.auth.currentUser;
     if (client != null && user != null) {
@@ -65,15 +67,12 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
             .eq('id', user.id)
             .maybeSingle();
         if (row != null) {
-          if (_nameCtrl.text.isEmpty) {
-            _nameCtrl.text = (row['owner_name'] as String?) ?? '';
-          }
-          if (_shopCtrl.text.isEmpty) {
-            _shopCtrl.text = (row['shop_name'] as String?) ?? '';
-          }
-          if (_phoneCtrl.text.isEmpty) {
-            _phoneCtrl.text = (row['phone'] as String?) ?? '';
-          }
+          final remoteOwner = (row['owner_name'] as String?) ?? '';
+          final remoteShop = (row['shop_name'] as String?) ?? '';
+          final remotePhone = (row['phone'] as String?) ?? '';
+          if (remoteOwner.isNotEmpty) _nameCtrl.text = remoteOwner;
+          if (remoteShop.isNotEmpty) _shopCtrl.text = remoteShop;
+          if (remotePhone.isNotEmpty) _phoneCtrl.text = remotePhone;
         }
       } catch (_) {}
     }
@@ -153,14 +152,16 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
     );
     if (picked == null || !mounted) return;
 
-    await ref.read(secureStorageProvider).saveAvatarPath(picked.path);
+    final userKey = ref.read(activeUserKeyProvider);
+    await ref.read(secureStorageProvider).saveAvatarPath(userKey, picked.path);
     setState(() => _avatarPath = picked.path);
     ref.read(merchantProfileProvider.notifier).state =
         ref.read(merchantProfileProvider).copyWith(avatarPath: picked.path);
   }
 
   Future<void> _removeAvatar() async {
-    await ref.read(secureStorageProvider).saveAvatarPath(null);
+    final userKey = ref.read(activeUserKeyProvider);
+    await ref.read(secureStorageProvider).saveAvatarPath(userKey, null);
     if (!mounted) return;
     setState(() => _avatarPath = null);
     ref.read(merchantProfileProvider.notifier).state =
@@ -188,7 +189,9 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
       final companyEmail = _companyEmailCtrl.text.trim();
       final address = _addressCtrl.text.trim();
 
+      final userKey = ref.read(activeUserKeyProvider);
       await ref.read(secureStorageProvider).saveProfileFields(
+            userKey,
             ownerName: ownerName,
             shopName: shopName,
             phone: phone,
@@ -243,8 +246,9 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = SupabaseConfig.clientOrNull?.auth.currentUser;
+    final localEmail = ref.watch(localActiveEmailProvider);
     final sub = ref.watch(mySubscriptionProvider).valueOrNull;
-    final displayEmail = user?.email ?? 'الوضع المحلي (بدون حساب سحابي)';
+    final displayEmail = user?.email ?? localEmail ?? 'الوضع المحلي';
     final displayName = _nameCtrl.text.trim().isNotEmpty
         ? _nameCtrl.text.trim()
         : (_shopCtrl.text.trim().isNotEmpty
@@ -634,6 +638,10 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
                                 .read(secureStorageProvider)
                                 .clearSessionToken();
                           }
+                          ref.read(merchantProfileProvider.notifier).state =
+                              const MerchantProfileState();
+                          ref.read(localActiveEmailProvider.notifier).state =
+                              null;
                           ref.read(localAuthenticatedProvider.notifier).state =
                               false;
                           if (context.mounted) {

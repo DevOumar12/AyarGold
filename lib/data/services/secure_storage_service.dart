@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// التخزين المشفر على مستوى العتاد: Android Keystore و iOS Keychain (SRS 4.2).
+/// جميع بيانات الملف الشخصي معزولة بالكامل لكل مستخدم حسب معرّف الحساب (userKey).
 class SecureStorageService {
   SecureStorageService([FlutterSecureStorage? storage])
       : _storage = storage ??
@@ -16,13 +17,16 @@ class SecureStorageService {
   static const _kAccessToken = 'ayar_jwt_access_token';
   static const _kBiometricEnabled = 'ayar_biometric_enabled';
   static const _kLastUserEmail = 'ayar_last_user_email';
-  static const _kAvatarPath = 'ayar_profile_avatar_path';
-  static const _kOwnerName = 'ayar_profile_owner_name';
-  static const _kShopName = 'ayar_profile_shop_name';
-  static const _kPhone = 'ayar_profile_phone';
-  static const _kCompanyEmail = 'ayar_profile_company_email';
-  static const _kAddress = 'ayar_profile_address';
   static const _kLastMarketRate = 'ayar_last_market_rate_json';
+
+  static String _scope(String userKey) {
+    final clean =
+        userKey.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '_');
+    return clean.isEmpty ? 'default' : clean;
+  }
+
+  String _scopedKey(String userKey, String field) =>
+      'ayar_u_${_scope(userKey)}_$field';
 
   Future<void> saveSessionToken(String token) =>
       _storage.write(key: _kAccessToken, value: token);
@@ -40,37 +44,46 @@ class SecureStorageService {
   }
 
   Future<void> saveLastEmail(String email) =>
-      _storage.write(key: _kLastUserEmail, value: email);
+      _storage.write(key: _kLastUserEmail, value: email.trim().toLowerCase());
 
   Future<String?> readLastEmail() => _storage.read(key: _kLastUserEmail);
 
-  Future<void> saveAvatarPath(String? path) => path == null || path.isEmpty
-      ? _storage.delete(key: _kAvatarPath)
-      : _storage.write(key: _kAvatarPath, value: path);
+  Future<void> saveAvatarPath(String userKey, String? path) {
+    final key = _scopedKey(userKey, 'avatar_path');
+    return path == null || path.isEmpty
+        ? _storage.delete(key: key)
+        : _storage.write(key: key, value: path);
+  }
 
-  Future<String?> readAvatarPath() => _storage.read(key: _kAvatarPath);
+  Future<String?> readAvatarPath(String userKey) =>
+      _storage.read(key: _scopedKey(userKey, 'avatar_path'));
 
-  Future<void> saveProfileFields({
+  Future<void> saveProfileFields(
+    String userKey, {
     required String ownerName,
     required String shopName,
     required String phone,
     required String companyEmail,
     required String address,
   }) async {
-    await _storage.write(key: _kOwnerName, value: ownerName);
-    await _storage.write(key: _kShopName, value: shopName);
-    await _storage.write(key: _kPhone, value: phone);
-    await _storage.write(key: _kCompanyEmail, value: companyEmail);
-    await _storage.write(key: _kAddress, value: address);
+    await _storage.write(key: _scopedKey(userKey, 'owner_name'), value: ownerName);
+    await _storage.write(key: _scopedKey(userKey, 'shop_name'), value: shopName);
+    await _storage.write(key: _scopedKey(userKey, 'phone'), value: phone);
+    await _storage.write(
+      key: _scopedKey(userKey, 'company_email'),
+      value: companyEmail,
+    );
+    await _storage.write(key: _scopedKey(userKey, 'address'), value: address);
   }
 
-  Future<Map<String, String>> readProfileFields() async {
+  Future<Map<String, String>> readProfileFields(String userKey) async {
     return {
-      'owner_name': (await _storage.read(key: _kOwnerName)) ?? '',
-      'shop_name': (await _storage.read(key: _kShopName)) ?? '',
-      'phone': (await _storage.read(key: _kPhone)) ?? '',
-      'company_email': (await _storage.read(key: _kCompanyEmail)) ?? '',
-      'address': (await _storage.read(key: _kAddress)) ?? '',
+      'owner_name': (await _storage.read(key: _scopedKey(userKey, 'owner_name'))) ?? '',
+      'shop_name': (await _storage.read(key: _scopedKey(userKey, 'shop_name'))) ?? '',
+      'phone': (await _storage.read(key: _scopedKey(userKey, 'phone'))) ?? '',
+      'company_email':
+          (await _storage.read(key: _scopedKey(userKey, 'company_email'))) ?? '',
+      'address': (await _storage.read(key: _scopedKey(userKey, 'address'))) ?? '',
     };
   }
 

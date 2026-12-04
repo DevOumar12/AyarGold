@@ -339,10 +339,16 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-QueryExecutor openConnection() {
+String sanitizeDbScope(String scope) {
+  final clean = scope.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '_');
+  return clean.isEmpty ? 'default' : clean;
+}
+
+QueryExecutor openConnection({String userScope = 'default'}) {
+  final safeScope = sanitizeDbScope(userScope);
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'gold_ayar.sqlite'));
+    final file = File(p.join(dir.path, 'gold_ayar_$safeScope.sqlite'));
     return NativeDatabase.createInBackground(file);
   });
 }

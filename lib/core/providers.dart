@@ -29,9 +29,30 @@ final isDarkModeProvider = StateProvider<bool>((ref) => true);
 final base22MruProvider =
     StateProvider<Decimal>((ref) => Decimal.fromInt(5000));
 
-/// قاعدة البيانات المحلية Drift (Offline-First).
+/// البريد الإلكتروني للجلسة المحلية النشطة (عند العمل بدون Supabase).
+final localActiveEmailProvider = StateProvider<String?>((ref) => null);
+
+/// المعرّف الفريد للحساب النشط حالياً لعزل قاعدة البيانات SQLite والملف الشخصي لكل مستخدم.
+final activeUserKeyProvider = Provider<String>((ref) {
+  final authAsync = ref.watch(authStateProvider);
+  final supabaseUserId = authAsync.maybeWhen(
+    data: (state) => state.session?.user.id,
+    orElse: () => ref.read(authRepositoryProvider).currentUser?.id,
+  );
+  if (supabaseUserId != null && supabaseUserId.isNotEmpty) {
+    return supabaseUserId;
+  }
+  final localEmail = ref.watch(localActiveEmailProvider);
+  if (localEmail != null && localEmail.trim().isNotEmpty) {
+    return localEmail.trim().toLowerCase();
+  }
+  return 'guest';
+});
+
+/// قاعدة البيانات المحلية Drift (Offline-First) — ملف SQLite معزول تماماً لكل حساب مستخدم.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase(openConnection());
+  final userKey = ref.watch(activeUserKeyProvider);
+  final db = AppDatabase(openConnection(userScope: userKey));
   ref.onDispose(db.close);
   return db;
 });
