@@ -51,10 +51,10 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   background_image: "assets/images/splash_bg.jpg"
-  image: "assets/images/app_icon.png"
+  image: "assets/images/splash_icon_padded.png"
   android_12:
     color: "#F5F2E8"
-    image: "assets/images/app_icon.png"
+    image: "assets/images/splash_icon_padded.png"
 
 flutter:
   uses-material-design: true
