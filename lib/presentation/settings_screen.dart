@@ -5,12 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/currency.dart';
 import '../core/providers.dart';
-import '../core/supabase_config.dart';
 import '../core/theme.dart';
+import 'account_profile_screen.dart';
 import 'admin/admin_panel_screen.dart';
+import 'support_screen.dart';
 import 'widgets/app_surface.dart';
 
-/// شاشة الإعدادات بتصميم الصفوف الكبسولية الفردية (مطابقة للقطتي الإعدادات فاتح/داكن).
+/// شاشة الإعدادات بالصفوف الكبسولية (مطابقة للصور المرجعية: الحساب، العملة، المزامنة، الدعم، المظهر، الدليل، الخصوصية).
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -19,114 +20,28 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _shopCtrl = TextEditingController();
-  final _ownerCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
   final _manual22kCtrl = TextEditingController();
-  final _customFxCtrl = TextEditingController();
-
-  double _batchTargetGrams = 500;
-  bool _biometricEnabled = false;
-  bool _biometricAvailable = false;
-  bool _savingProfile = false;
   bool _refreshingRate = false;
   bool _syncing = false;
 
   @override
   void initState() {
     super.initState();
-    _loadInitialState();
-  }
-
-  Future<void> _loadInitialState() async {
     final unit = ref.read(currencyUnitProvider);
     final base22Mru = ref.read(base22MruProvider);
     _manual22kCtrl.text =
         CurrencyConverter.toDisplay(base22Mru, unit).toString();
-
-    final storage = ref.read(secureStorageProvider);
-    final bio = ref.read(biometricServiceProvider);
-    final bioEnabled = await storage.isBiometricEnabled();
-    final bioAvailable = await bio.isAvailable();
-
-    final client = SupabaseConfig.clientOrNull;
-    final user = client?.auth.currentUser;
-    if (client != null && user != null) {
-      try {
-        final row = await client
-            .from('merchants')
-            .select()
-            .eq('id', user.id)
-            .maybeSingle();
-        if (row != null && mounted) {
-          _shopCtrl.text = (row['shop_name'] as String?) ?? '';
-          _ownerCtrl.text = (row['owner_name'] as String?) ?? '';
-          _phoneCtrl.text = (row['phone'] as String?) ?? '';
-          final target = double.tryParse(row['batch_target_grams'].toString());
-          if (target != null && target > 0) _batchTargetGrams = target;
-          if (row['manual_usd_to_mru'] != null) {
-            _customFxCtrl.text = row['manual_usd_to_mru'].toString();
-          }
-        }
-      } catch (_) {}
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _biometricEnabled = bioEnabled;
-      _biometricAvailable = bioAvailable;
-    });
   }
 
   @override
   void dispose() {
-    _shopCtrl.dispose();
-    _ownerCtrl.dispose();
-    _phoneCtrl.dispose();
     _manual22kCtrl.dispose();
-    _customFxCtrl.dispose();
     super.dispose();
   }
 
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  Future<void> _saveMerchantProfile() async {
-    final client = SupabaseConfig.clientOrNull;
-    final user = client?.auth.currentUser;
-    if (client == null || user == null) {
-      _snack('تم حفظ الإعدادات محلياً (الوضع المحلي).');
-      return;
-    }
-
-    setState(() => _savingProfile = true);
-    try {
-      final unit = ref.read(currencyUnitProvider);
-      final source = ref.read(pricingSourceProvider);
-      final base22Mru = ref.read(base22MruProvider);
-      final isDark = ref.read(isDarkModeProvider);
-      final customFx = Decimal.tryParse(_customFxCtrl.text.trim());
-
-      await client.from('merchants').upsert({
-        'id': user.id,
-        'shop_name': _shopCtrl.text.trim(),
-        'owner_name': _ownerCtrl.text.trim(),
-        'phone': _phoneCtrl.text.trim(),
-        'currency_type': unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
-        'pricing_source': source == PricingSource.api ? 'API' : 'MANUAL',
-        'manual_price_22k_mru': base22Mru.toString(),
-        'manual_usd_to_mru': customFx?.toString(),
-        'batch_target_grams': _batchTargetGrams,
-        'dark_mode': isDark,
-      });
-      _snack('تم حفظ إعدادات المحل ومزامنتها.');
-    } catch (e) {
-      _snack('تعذّر الحفظ السحابي: $e');
-    } finally {
-      if (mounted) setState(() => _savingProfile = false);
-    }
   }
 
   Future<void> _refreshLiveRate() async {
@@ -169,87 +84,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
-  }
-
-  Future<void> _toggleBiometric(bool enabled) async {
-    if (enabled && _biometricAvailable) {
-      final ok = await ref.read(biometricServiceProvider).authenticate();
-      if (!ok) {
-        _snack('لم يتم التحقق من البصمة.');
-        return;
-      }
-    }
-    await ref.read(secureStorageProvider).setBiometricEnabled(enabled);
-    if (mounted) setState(() => _biometricEnabled = enabled);
-  }
-
-  void _openAccountSheet() {
-    final user = SupabaseConfig.clientOrNull?.auth.currentUser;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'إدارة الحساب والمحل',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _shopCtrl,
-                decoration: const InputDecoration(labelText: 'اسم المحل'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _ownerCtrl,
-                decoration: const InputDecoration(labelText: 'اسم التاجر'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'رقم الهاتف'),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _savingProfile
-                    ? null
-                    : () async {
-                        Navigator.pop(ctx);
-                        await _saveMerchantProfile();
-                      },
-                child: const Text('حفظ بيانات المحل'),
-              ),
-              if (user != null) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await ref.read(authRepositoryProvider).signOut();
-                  },
-                  icon: Icon(Icons.logout, color: AppColors.dangerColor(context)),
-                  label: Text(
-                    'تسجيل الخروج',
-                    style: TextStyle(color: AppColors.dangerColor(context)),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   void _openCurrencyAndPricingSheet() {
@@ -387,6 +221,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  void _showPrivacyPolicySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  AppIconBadge(
+                    icon: Icons.verified_user_outlined,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 12),
+                  Text(
+                    'سياسة الخصوصية',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '• تُحفظ جميع عمليات الشراء والدفعات ودفتر العملاء محلياً على جهازك أولاً (Offline-First).\n'
+                '• يتم تشفير مفاتيح الجلسة وبيانات الدخول على مستوى العتاد (Android Keystore / iOS Keychain).\n'
+                '• لا تتم مشاركة بيانات محلك أو عملائك مع أي طرف ثالث.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.65,
+                  color: AppColors.textMuted(ctx),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إغلاق'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(currencyUnitProvider);
@@ -396,7 +276,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
       children: [
-        // 1. بطاقة عنوان الإعدادات (مطابقة للقطتي 2 و 3)
+        // 1. بطاقة عنوان الإعدادات
         const AppCard(
           padding: EdgeInsets.symmetric(horizontal: 18, vertical: 18),
           child: Row(
@@ -423,7 +303,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.person_outline_rounded,
           iconColor: AppColors.gold,
           title: 'إدارة الحساب والاشتراك',
-          onTap: _openAccountSheet,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const AccountProfileScreen(),
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         _SettingsPillRow(
@@ -443,6 +327,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SizedBox(height: 10),
         _SettingsPillRow(
+          icon: Icons.support_agent_rounded,
+          iconColor: AppColors.primary,
+          title: 'الدعم الفني',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
           icon: Icons.palette_outlined,
           iconColor: const Color(0xFF6366F1),
           title: 'المظهر (الوضع الداكن)',
@@ -455,15 +348,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SizedBox(height: 10),
         _SettingsPillRow(
-          icon: Icons.fingerprint_rounded,
-          iconColor: const Color(0xFF0EA5E9),
-          title: 'الأمان والقفل بالبصمة',
-          trailing: Switch(
-            value: _biometricEnabled,
-            activeTrackColor: AppColors.primary,
-            onChanged: _toggleBiometric,
-          ),
-          onTap: () => _toggleBiometric(!_biometricEnabled),
+          icon: Icons.info_outline_rounded,
+          iconColor: AppColors.primary,
+          title: 'دليل التطبيق',
+          onTap: () => SupportScreen.showAppGuideSheet(context),
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
+          icon: Icons.verified_user_outlined,
+          iconColor: AppColors.primary,
+          title: 'سياسة الخصوصية',
+          onTap: _showPrivacyPolicySheet,
         ),
         if (sub?.isAdmin == true) ...[
           const SizedBox(height: 10),

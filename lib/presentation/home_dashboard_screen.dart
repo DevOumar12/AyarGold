@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
@@ -8,6 +10,7 @@ import '../core/providers.dart';
 import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
+import 'account_profile_screen.dart';
 import 'widgets/app_surface.dart';
 
 /// الشاشة الرئيسية (لوحة التحكم اليومية) بالتصميم المحاسبي العصري.
@@ -34,7 +37,37 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
   bool _hideQuickAccess = false;
   bool _hideRecent = false;
 
-  String _displayName() {
+  @override
+  void initState() {
+    super.initState();
+    _hydrateLocalProfile();
+  }
+
+  Future<void> _hydrateLocalProfile() async {
+    try {
+      final storage = ref.read(secureStorageProvider);
+      final fields = await storage.readProfileFields();
+      final avatar = await storage.readAvatarPath();
+      if (!mounted) return;
+      final current = ref.read(merchantProfileProvider);
+      if (current.ownerName.isEmpty &&
+          current.shopName.isEmpty &&
+          current.avatarPath == null) {
+        ref.read(merchantProfileProvider.notifier).state = MerchantProfileState(
+          ownerName: fields['owner_name'] ?? '',
+          shopName: fields['shop_name'] ?? '',
+          phone: fields['phone'] ?? '',
+          companyEmail: fields['company_email'] ?? '',
+          address: fields['address'] ?? '',
+          avatarPath: avatar,
+        );
+      }
+    } catch (_) {}
+  }
+
+  String _displayName(MerchantProfileState profile) {
+    if (profile.ownerName.isNotEmpty) return profile.ownerName;
+    if (profile.shopName.isNotEmpty) return profile.shopName;
     final user = SupabaseConfig.clientOrNull?.auth.currentUser;
     final meta = user?.userMetadata;
     final full = (meta?['owner_name'] ?? meta?['shop_name'])?.toString().trim();
@@ -51,9 +84,13 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
     final db = ref.watch(appDatabaseProvider);
     final unit = ref.watch(currencyUnitProvider);
     final base22Mru = ref.watch(base22MruProvider);
+    final profile = ref.watch(merchantProfileProvider);
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-    final name = _displayName();
+    final name = _displayName(profile);
     final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'ع';
+    final avatarPath = profile.avatarPath;
+    final hasAvatar =
+        avatarPath != null && avatarPath.isNotEmpty && File(avatarPath).existsSync();
 
     return StreamBuilder<List<GoldBatche>>(
       stream: db.watchBatches(),
@@ -98,43 +135,58 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                   ),
                   child: Row(
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF1D8CE0),
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              initial,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AccountProfileScreen(),
                           ),
-                          Positioned(
-                            bottom: 0,
-                            left: 0,
-                            child: Container(
-                              width: 13,
-                              height: 13,
+                        ),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
                               decoration: BoxDecoration(
-                                color: AppColors.onlineDot,
+                                color: const Color(0xFF1D8CE0),
                                 shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.cardBg(context),
-                                  width: 2,
+                                image: hasAvatar
+                                    ? DecorationImage(
+                                        image: FileImage(File(avatarPath)),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: hasAvatar
+                                  ? null
+                                  : Text(
+                                      initial,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              left: 0,
+                              child: Container(
+                                width: 13,
+                                height: 13,
+                                decoration: BoxDecoration(
+                                  color: AppColors.onlineDot,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.cardBg(context),
+                                    width: 2,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(

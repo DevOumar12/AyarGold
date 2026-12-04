@@ -89,3 +89,45 @@ final mySubscriptionProvider = FutureProvider<MerchantSubscription?>((ref) async
   ref.watch(authStateProvider);
   return ref.watch(subscriptionServiceProvider).fetchMySubscription();
 });
+
+/// بيانات الملف الشخصي والصورة الرمزية للتاجر (محلياً وسحابياً).
+class MerchantProfileState {
+  const MerchantProfileState({
+    this.ownerName = '',
+    this.shopName = '',
+    this.phone = '',
+    this.companyEmail = '',
+    this.address = '',
+    this.avatarPath,
+  });
+
+  final String ownerName;
+  final String shopName;
+  final String phone;
+  final String companyEmail;
+  final String address;
+  final String? avatarPath;
+
+  MerchantProfileState copyWith({
+    String? ownerName,
+    String? shopName,
+    String? phone,
+    String? companyEmail,
+    String? address,
+    String? avatarPath,
+    bool clearAvatar = false,
+  }) {
+    return MerchantProfileState(
+      ownerName: ownerName ?? this.ownerName,
+      shopName: shopName ?? this.shopName,
+      phone: phone ?? this.phone,
+      companyEmail: companyEmail ?? this.companyEmail,
+      address: address ?? this.address,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
+    );
+  }
+}
+
+final merchantProfileProvider = StateProvider<MerchantProfileState>(
+  (ref) => const MerchantProfileState(),
+);
