@@ -132,11 +132,11 @@ class SupportScreen extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: [Color(0xFF4F73F8), Color(0xFF355AE8)],
+                  colors: [Color(0xFFD9AE32), Color(0xFFB58913)],
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x3D3B63F6),
+                    color: Color(0x3DC89B1E),
                     blurRadius: 20,
                     offset: Offset(0, 8),
                   ),

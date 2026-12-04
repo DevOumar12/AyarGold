@@ -4,15 +4,15 @@ import 'package:material_ui/material_ui.dart';
 class AppColors {
   static const fontFamily = 'IBMPlexSansArabic';
 
-  // Primary Royal Blue Accent
-  static const primary = Color(0xFF3B63F6);
-  static const primaryDark = Color(0xFF2B50E0);
-  static const primarySoftLight = Color(0xFFEEF2FF);
-  static const primarySoftDark = Color(0xFF1C2541);
+  // Primary Royal Gold Accent
+  static const primary = Color(0xFFC89B1E);
+  static const primaryDark = Color(0xFFA67C0D);
+  static const primarySoftLight = Color(0xFFFEF8E6);
+  static const primarySoftDark = Color(0xFF2A2210);
 
-  // Semantic Accents (Gold kept for gold-specific highlights & compatibility)
-  static const gold = Color(0xFFF59E0B);
-  static const goldText = Color(0xFFB45309);
+  // Semantic Accents
+  static const gold = Color(0xFFD4AF37);
+  static const goldText = Color(0xFFA67C0D);
   static const ok = Color(0xFF16A34A);
   static const okDark = Color(0xFF22C55E);
   static const danger = Color(0xFFDC2626);

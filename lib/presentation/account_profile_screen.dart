@@ -316,7 +316,7 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
                           height: 98,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFF0077C8),
+                            color: AppColors.primary,
                             border: Border.all(
                               color: AppColors.cardBg(context),
                               width: 4,
@@ -764,7 +764,7 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x443B63F6),
+                      color: Color(0x44C89B1E),
                       blurRadius: 16,
                       offset: Offset(0, 6),
                     ),

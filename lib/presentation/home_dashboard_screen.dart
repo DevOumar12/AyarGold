@@ -11,6 +11,7 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import 'account_profile_screen.dart';
+import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
 
 /// الشاشة الرئيسية (لوحة التحكم اليومية) تعرض إجمالي الغرامات وإجمالي المبلغ وأحدث العمليات.
@@ -143,7 +144,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                           width: 46,
                           height: 46,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1D8CE0),
+                            color: AppColors.primary,
                             shape: BoxShape.circle,
                             image: hasAvatar
                                 ? DecorationImage(
@@ -528,16 +529,28 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                                 height: 16,
                                 color: AppColors.cardBorder(context),
                               ),
-                            _RecentTxRow(
-                              tx: recentDesc[i],
-                              opNumber: numberById[recentDesc[i].id],
-                              unit: unit,
-                              unitCode: unitCode,
-                              timeText: _timeFmt.format(
-                                recentDesc[i].createdAt,
+                            InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TransactionDetailScreen(
+                                    transaction: recentDesc[i],
+                                    operationNumber:
+                                        numberById[recentDesc[i].id],
+                                  ),
+                                ),
                               ),
-                              numFmt: _numFmt,
-                              hidden: _hideSummary,
+                              child: _RecentTxRow(
+                                tx: recentDesc[i],
+                                opNumber: numberById[recentDesc[i].id],
+                                unit: unit,
+                                unitCode: unitCode,
+                                timeText: _timeFmt.format(
+                                  recentDesc[i].createdAt,
+                                ),
+                                numFmt: _numFmt,
+                                hidden: _hideSummary,
+                              ),
                             ),
                           ],
                         ],

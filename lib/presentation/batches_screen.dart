@@ -10,6 +10,7 @@ import '../core/providers.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../domain/gold_calculator.dart';
+import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
 
 enum _OpFilter { all, available, sold }
@@ -307,6 +308,15 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
                       onTap: () {
                         if (_selectionMode) {
                           _toggleSelect(tx);
+                        } else {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => TransactionDetailScreen(
+                                transaction: tx,
+                                operationNumber: numberById[tx.id],
+                              ),
+                            ),
+                          );
                         }
                       },
                     ),
@@ -439,7 +449,7 @@ class _OperationCard extends StatelessWidget {
 
     return GestureDetector(
       onLongPress: isSold ? null : onLongPress,
-      onTap: isSold ? null : onTap,
+      onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(

@@ -369,7 +369,7 @@ class FloatingBottomNavBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x553B63F6),
+                        color: Color(0x55C89B1E),
                         blurRadius: 14,
                         offset: Offset(0, 4),
                       ),

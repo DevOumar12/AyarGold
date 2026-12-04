@@ -10,6 +10,7 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../data/services/pdf_service.dart';
+import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
 
 enum _ClientFilter { all, owedToShop, owedByShop }
@@ -297,7 +298,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x443B63F6),
+                        color: Color(0x44C89B1E),
                         blurRadius: 12,
                         offset: Offset(0, 4),
                       ),
@@ -836,9 +837,10 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
-                          // 2. بطاقة ملخص الحساب (مطابقة للصورة 5)
+                          // 2. بطاقة ملخص الحساب الاحترافية بعرض كامل
                           AppCard(
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Row(
                                   children: [
@@ -860,20 +862,25 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                         ),
                                       ),
                                     ),
-                                    IconButton(
-                                      tooltip: 'تسوية الرصيد',
+                                    TextButton.icon(
                                       onPressed: () => _adjustBalance(customer),
-                                      icon: Icon(
-                                        Icons.edit_outlined,
-                                        size: 20,
-                                        color: AppColors.textMuted(context),
+                                      icon: const Icon(
+                                        Icons.add_card_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text(
+                                        'تسوية',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
                                 AppRecessedBox(
-                                  radius: 14,
+                                  radius: 16,
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 20,
                                     horizontal: 16,
@@ -883,12 +890,12 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                       Text(
                                         _numFmt.format(balDisp.abs().toDouble()),
                                         style: TextStyle(
-                                          fontSize: 28,
+                                          fontSize: 30,
                                           fontWeight: FontWeight.w800,
                                           color: balColor,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 4),
                                       Text(
                                         '$unitLabel (${customer.balanceMru >= Decimal.zero ? 'عليه للمحل' : 'له لدى المحل'})',
                                         style: TextStyle(
@@ -899,6 +906,81 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                       ),
                                     ],
                                   ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: AppRecessedBox(
+                                        radius: 12,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                          horizontal: 10,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              'إجمالي الغرامات',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: AppColors.textMuted(
+                                                  context,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${rawTxs.fold<Decimal>(Decimal.zero, (s, t) => s + t.weightGrams).toStringAsFixed(2)} غ',
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: AppRecessedBox(
+                                        radius: 12,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                          horizontal: 10,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              'إجمالي المعاملات ($unitCode)',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: AppColors.textMuted(
+                                                  context,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _numFmt.format(
+                                                CurrencyConverter.toDisplay(
+                                                  rawTxs.fold<Decimal>(
+                                                    Decimal.zero,
+                                                    (s, t) => s + t.totalMru,
+                                                  ),
+                                                  unit,
+                                                ).toDouble(),
+                                              ),
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -1031,47 +1113,79 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                         height: 1,
                                         color: AppColors.cardBorder(context),
                                       ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 14,
+                                    InkWell(
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              TransactionDetailScreen(
+                                            transaction: txs[i],
+                                            customerName: customer.fullName,
+                                          ),
+                                        ),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            flex: 3,
-                                            child: Text(
-                                              _dateFmt.format(txs[i].createdAt),
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 14,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 3,
+                                              child: Text(
+                                                _dateFmt
+                                                    .format(txs[i].createdAt),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          Expanded(
-                                            flex: 3,
-                                            child: Text(
-                                              '${txs[i].weightGrams} غ • عيار ${txs[i].measuredKarat}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
+                                            Expanded(
+                                              flex: 3,
+                                              child: Text(
+                                                '${txs[i].weightGrams} غ • عيار ${txs[i].measuredKarat}',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          Expanded(
-                                            flex: 3,
-                                            child: Text(
-                                              '+ ${_numFmt.format(CurrencyConverter.toDisplay(txs[i].totalMru, unit).toDouble())}',
-                                              textAlign: TextAlign.end,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w800,
-                                                color:
-                                                    AppColors.okColor(context),
+                                            Expanded(
+                                              flex: 3,
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.end,
+                                                children: [
+                                                  Flexible(
+                                                    child: Text(
+                                                      '+ ${_numFmt.format(CurrencyConverter.toDisplay(txs[i].totalMru, unit).toDouble())}',
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 13,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        color:
+                                                            AppColors.okColor(
+                                                          context,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Icon(
+                                                    Icons.chevron_right_rounded,
+                                                    size: 16,
+                                                    color: AppColors.textMuted(
+                                                      context,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ],

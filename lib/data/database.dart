@@ -206,6 +206,42 @@ class AppDatabase extends _$AppDatabase {
         ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
       .watch();
 
+  /// متابعة وسائل الدفع ودفعات السداد المرتبطة بمعاملة محددة.
+  Stream<List<PaymentSplit>> watchTransactionSplits(String transactionId) =>
+      (select(paymentSplits)
+            ..where((t) => t.transactionId.equals(transactionId)))
+          .watch();
+
+  /// تسجيل دفعة سداد لدين مرتبط بمعاملة محددة وتحديث رصيد العميل في معاملة ACID واحدة.
+  Future<void> recordDebtRepayment({
+    required String splitId,
+    required String transactionId,
+    required String customerId,
+    required String paymentMethod,
+    required Decimal amountMru,
+  }) {
+    final nowIso = DateTime.now().toIso8601String();
+    return transaction(() async {
+      await into(paymentSplits).insert(
+        PaymentSplitsCompanion.insert(
+          id: splitId,
+          transactionId: transactionId,
+          method: 'REPAY_$paymentMethod',
+          amountMru: amountMru,
+          receiptPath: Value(nowIso),
+        ),
+      );
+      final c = await (select(customers)..where((t) => t.id.equals(customerId)))
+          .getSingle();
+      await (update(customers)..where((t) => t.id.equals(customerId))).write(
+        CustomersCompanion(
+          balanceMru: Value(c.balanceMru - amountMru),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
+
   /// بيع عملية واحدة أو عدة عمليات محددة معاً وتسجيل عملية البيع وطريقة الدفع وبيانات المشتري.
   Future<void> sellOperations({
     required List<String> buyTransactionIds,
