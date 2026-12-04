@@ -50,10 +50,10 @@ flutter_launcher_icons:
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: "#FAF8F3"
+  background_image: "assets/images/splash_bg.jpg"
   image: "assets/images/app_icon.png"
   android_12:
-    color: "#FAF8F3"
+    color: "#F5F2E8"
     image: "assets/images/app_icon.png"
 
 flutter:

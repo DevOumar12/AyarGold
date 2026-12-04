@@ -10,11 +10,14 @@ import 'presentation/debts_screen.dart';
 import 'presentation/home_dashboard_screen.dart';
 import 'presentation/quick_buy_screen.dart';
 import 'presentation/settings_screen.dart';
+import 'presentation/splash_screen.dart';
 import 'presentation/subscription_locked_screen.dart';
 import 'presentation/widgets/app_surface.dart';
 
 class GoldAyarApp extends ConsumerWidget {
-  const GoldAyarApp({super.key});
+  const GoldAyarApp({super.key, this.showSplash = true});
+
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,7 +31,9 @@ class GoldAyarApp extends ConsumerWidget {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const AuthGate(),
+      home: showSplash
+          ? const AppSplashScreen(next: AuthGate())
+          : const AuthGate(),
     );
   }
 }

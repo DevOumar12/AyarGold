@@ -14,7 +14,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(db)],
-        child: const GoldAyarApp(),
+        child: const GoldAyarApp(showSplash: false),
       ),
     );
     await tester.pump();
