@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// نظام الألوان الموحد للتطبيق (فاتح + داكن) بتصميم محاسبي عصري نظيف.
 class AppColors {
-  static const fontFamily = 'Cairo';
+  static const fontFamily = 'IBMPlexSansArabic';
 
   // Primary Royal Blue Accent
   static const primary = Color(0xFF3B63F6);
