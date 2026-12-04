@@ -644,6 +644,10 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
                               null;
                           ref.read(localAuthenticatedProvider.notifier).state =
                               false;
+                          ref.invalidate(activeUserKeyProvider);
+                          ref.invalidate(appDatabaseProvider);
+                          ref.invalidate(syncServiceProvider);
+                          ref.invalidate(mySubscriptionProvider);
                           if (context.mounted) {
                             Navigator.of(context)
                                 .popUntil((route) => route.isFirst);

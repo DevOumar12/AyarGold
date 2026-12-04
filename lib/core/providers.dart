@@ -34,11 +34,8 @@ final localActiveEmailProvider = StateProvider<String?>((ref) => null);
 
 /// المعرّف الفريد للحساب النشط حالياً لعزل قاعدة البيانات SQLite والملف الشخصي لكل مستخدم.
 final activeUserKeyProvider = Provider<String>((ref) {
-  final authAsync = ref.watch(authStateProvider);
-  final supabaseUserId = authAsync.maybeWhen(
-    data: (state) => state.session?.user.id,
-    orElse: () => ref.read(authRepositoryProvider).currentUser?.id,
-  );
+  ref.watch(authStateProvider);
+  final supabaseUserId = ref.read(authRepositoryProvider).currentUser?.id;
   if (supabaseUserId != null && supabaseUserId.isNotEmpty) {
     return supabaseUserId;
   }
@@ -52,7 +49,11 @@ final activeUserKeyProvider = Provider<String>((ref) {
 /// قاعدة البيانات المحلية Drift (Offline-First) — ملف SQLite معزول تماماً لكل حساب مستخدم.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final userKey = ref.watch(activeUserKeyProvider);
-  final db = AppDatabase(openConnection(userScope: userKey));
+  final safeScope = sanitizeDbScope(userKey);
+  final db = AppDatabase(
+    openConnection(userScope: safeScope),
+    userScope: safeScope,
+  );
   ref.onDispose(db.close);
   return db;
 });

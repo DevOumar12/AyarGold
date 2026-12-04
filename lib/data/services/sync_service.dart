@@ -73,6 +73,15 @@ class SyncService {
       );
     }
 
+    // حماية صارمة: منع المزامنة إذا لم يطابق معرّف قاعدة البيانات المحلية معرّف المستخدم الحالي
+    if (_db.userScope != sanitizeDbScope(user.id)) {
+      return const SyncResult(
+        uploadedTransactions: 0,
+        uploadedReceipts: 0,
+        pulledRecords: 0,
+      );
+    }
+
     _isSyncing = true;
     var uploadedTx = 0;
     var uploadedReceipts = 0;
@@ -214,6 +223,15 @@ class SyncService {
         uploadedReceipts: 0,
         pulledRecords: 0,
         error: 'غير متصل بسحابة Supabase.',
+      );
+    }
+
+    // حماية صارمة: منع سحب البيانات السحابية إلا إلى قاعدة بيانات نفس الحساب
+    if (_db.userScope != sanitizeDbScope(user.id)) {
+      return const SyncResult(
+        uploadedTransactions: 0,
+        uploadedReceipts: 0,
+        pulledRecords: 0,
       );
     }
 

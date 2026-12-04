@@ -1,8 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pinput/pinput.dart';
 
 import '../../core/providers.dart';
 import '../../core/supabase_config.dart';
@@ -10,7 +10,8 @@ import '../../core/theme.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../widgets/app_surface.dart';
 
-/// شاشة إدخال رمز التحقق المكون من 6 أرقام (Pinput) مع مؤقت تنازلي وإعادة إرسال.
+/// شاشة إدخال رمز التحقق المكون من 6 أرقام (مبنية مباشرة بـ material_ui بدون تعارض Pinput)
+/// مع مؤقت تنازلي 3 دقائق وإعادة إرسال.
 class OtpVerificationScreen extends ConsumerStatefulWidget {
   const OtpVerificationScreen({
     super.key,
@@ -31,7 +32,12 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
 }
 
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
-  final _pinCtrl = TextEditingController();
+  final List<TextEditingController> _boxCtrls = List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
+  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+
   Timer? _timer;
   late int _secondsLeft;
   bool _verifying = false;
@@ -64,8 +70,63 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    _pinCtrl.dispose();
+    for (final c in _boxCtrls) {
+      c.dispose();
+    }
+    for (final f in _focusNodes) {
+      f.dispose();
+    }
     super.dispose();
+  }
+
+  String get _currentCode => _boxCtrls.map((c) => c.text.trim()).join();
+
+  void _clearBoxes() {
+    for (final c in _boxCtrls) {
+      c.clear();
+    }
+    if (mounted) _focusNodes.first.requestFocus();
+  }
+
+  void _onBoxChanged(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+
+    // دعم اللصق المباشر لـ 6 أرقام دفعة واحدة
+    if (digits.length > 1) {
+      for (var i = 0; i < 6; i++) {
+        _boxCtrls[i].text = i < digits.length ? digits[i] : '';
+      }
+      final nextIdx = digits.length.clamp(0, 5);
+      _focusNodes[nextIdx].requestFocus();
+      setState(() {});
+      if (_currentCode.length == 6) {
+        _verify(_currentCode);
+      }
+      return;
+    }
+
+    if (digits.isEmpty) {
+      _boxCtrls[index].text = '';
+      if (index > 0) {
+        _focusNodes[index - 1].requestFocus();
+      }
+      setState(() {});
+      return;
+    }
+
+    _boxCtrls[index].text = digits;
+    _boxCtrls[index].selection = const TextSelection.collapsed(offset: 1);
+
+    if (index < 5) {
+      _focusNodes[index + 1].requestFocus();
+    } else {
+      _focusNodes[index].unfocus();
+    }
+    setState(() {});
+
+    if (_currentCode.length == 6) {
+      _verify(_currentCode);
+    }
   }
 
   String _formatCountdown(int sec) {
@@ -75,7 +136,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   }
 
   Future<void> _verify(String code) async {
-    if (code.length != 6) return;
+    if (code.length != 6 || _verifying) return;
     setState(() {
       _verifying = true;
       _error = null;
@@ -99,6 +160,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
             ref.read(localActiveEmailProvider.notifier).state =
                 widget.recipient.trim().toLowerCase();
           }
+          ref.invalidate(activeUserKeyProvider);
+          ref.invalidate(appDatabaseProvider);
+          ref.invalidate(syncServiceProvider);
           ref.read(localAuthenticatedProvider.notifier).state = true;
         }
         if (!mounted) return;
@@ -118,7 +182,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           ? ' (المحاولات المتبقية: ${e.remainingAttempts})'
           : '';
       setState(() => _error = '${e.message}$suffix');
-      _pinCtrl.clear();
+      _clearBoxes();
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -153,30 +217,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final defaultPinTheme = PinTheme(
-      width: 48,
-      height: 56,
-      textStyle: TextStyle(
-        fontFamily: AppColors.fontFamily,
-        fontSize: 22,
-        fontWeight: FontWeight.w800,
-        color: AppColors.textPrimary(context),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.recessedBg(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.cardBorder(context)),
-      ),
-    );
-
-    final focusedPinTheme = defaultPinTheme.copyWith(
-      decoration: BoxDecoration(
-        color: AppColors.cardBg(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary, width: 1.8),
-      ),
-    );
-
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -206,7 +246,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
             const SizedBox(height: 18),
 
-            // 2. بطاقة إدخال الرمز
+            // 2. بطاقة إدخال الرمز (6 مربعات أصلية بـ material_ui)
             AppCard(
               padding: const EdgeInsets.all(22),
               child: Column(
@@ -267,15 +307,57 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   const SizedBox(height: 24),
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: Center(
-                      child: Pinput(
-                        controller: _pinCtrl,
-                        length: 6,
-                        autofocus: true,
-                        defaultPinTheme: defaultPinTheme,
-                        focusedPinTheme: focusedPinTheme,
-                        onCompleted: _verify,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: List.generate(6, (index) {
+                        return SizedBox(
+                          width: 46,
+                          height: 56,
+                          child: TextField(
+                            controller: _boxCtrls[index],
+                            focusNode: _focusNodes[index],
+                            autofocus: index == 0,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(6),
+                            ],
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            decoration: InputDecoration(
+                              counterText: '',
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                              filled: true,
+                              fillColor: AppColors.recessedBg(context),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: AppColors.cardBorder(context),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: AppColors.cardBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            onChanged: (v) => _onBoxChanged(index, v),
+                          ),
+                        );
+                      }),
                     ),
                   ),
                   if (_error != null) ...[
@@ -311,9 +393,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                       ],
                     ),
                     child: FilledButton(
-                      onPressed: _verifying
+                      onPressed: (_verifying || _currentCode.length != 6)
                           ? null
-                          : () => _verify(_pinCtrl.text.trim()),
+                          : () => _verify(_currentCode),
                       child: _verifying
                           ? const SizedBox(
                               height: 22,

@@ -45,13 +45,14 @@ class AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final userKey = ref.watch(activeUserKeyProvider);
     if (!SupabaseConfig.isInitialized) {
       final isLocalAuthed = ref.watch(localAuthenticatedProvider);
       if (!isLocalAuthed) {
         return const LoginScreen();
       }
       ref.watch(latestMarketRateProvider);
-      return const HomeShell();
+      return HomeShell(key: ValueKey(userKey));
     }
 
     final authAsync = ref.watch(authStateProvider);
@@ -76,7 +77,7 @@ class AuthGate extends ConsumerWidget {
     // تفعيل المزامنة التلقائية وجلب آخر سعر سوق فور الدخول
     ref.watch(syncServiceProvider);
     ref.watch(latestMarketRateProvider);
-    return const HomeShell();
+    return HomeShell(key: ValueKey(sessionUser.id));
   }
 }
 

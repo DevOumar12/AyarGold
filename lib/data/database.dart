@@ -68,7 +68,10 @@ class PaymentSplits extends Table {
 
 @DriftDatabase(tables: [Customers, GoldBatches, Transactions, PaymentSplits])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase(super.e);
+  AppDatabase(super.e, {this.userScope = 'default'});
+
+  /// معرّف الحساب المالك لقاعدة البيانات الحالية لمنع أي تداخل بين الحسابات.
+  final String userScope;
 
   @override
   int get schemaVersion => 1;

@@ -47,11 +47,35 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       final storage = ref.read(secureStorageProvider);
       final fields = await storage.readProfileFields(userKey);
       final avatar = await storage.readAvatarPath(userKey);
+      var ownerName = fields['owner_name'] ?? '';
+      var shopName = fields['shop_name'] ?? '';
+      var phone = fields['phone'] ?? '';
+
+      final client = SupabaseConfig.clientOrNull;
+      final user = client?.auth.currentUser;
+      if (client != null && user != null && user.id == userKey) {
+        try {
+          final row = await client
+              .from('merchants')
+              .select('owner_name, shop_name, phone')
+              .eq('id', user.id)
+              .maybeSingle();
+          if (row != null) {
+            final rOwner = (row['owner_name'] as String?) ?? '';
+            final rShop = (row['shop_name'] as String?) ?? '';
+            final rPhone = (row['phone'] as String?) ?? '';
+            if (rOwner.isNotEmpty) ownerName = rOwner;
+            if (rShop.isNotEmpty) shopName = rShop;
+            if (rPhone.isNotEmpty) phone = rPhone;
+          }
+        } catch (_) {}
+      }
+
       if (!mounted || _hydratedUserKey != userKey) return;
       ref.read(merchantProfileProvider.notifier).state = MerchantProfileState(
-        ownerName: fields['owner_name'] ?? '',
-        shopName: fields['shop_name'] ?? '',
-        phone: fields['phone'] ?? '',
+        ownerName: ownerName,
+        shopName: shopName,
+        phone: phone,
         companyEmail: fields['company_email'] ?? '',
         address: fields['address'] ?? '',
         avatarPath: avatar,

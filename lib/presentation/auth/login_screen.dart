@@ -72,6 +72,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               email: cleanEmail,
               password: _passwordCtrl.text,
             );
+        // إعادة بناء قاعدة البيانات المعزولة للمستخدم الجديد قبل سحب بياناته من السحابة
+        ref.invalidate(activeUserKeyProvider);
+        ref.invalidate(appDatabaseProvider);
+        ref.invalidate(syncServiceProvider);
+        ref.invalidate(mySubscriptionProvider);
         await ref.read(syncServiceProvider).pullFromCloud();
       } else {
         // تسجيل دخول محلي معزول حسب البريد الإلكتروني
@@ -79,6 +84,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await storage.saveLastEmail(cleanEmail);
         await storage.saveSessionToken('local_session');
         ref.read(localActiveEmailProvider.notifier).state = cleanEmail;
+        ref.invalidate(activeUserKeyProvider);
+        ref.invalidate(appDatabaseProvider);
       }
       if (!mounted) return;
       ref.read(localAuthenticatedProvider.notifier).state = true;
