@@ -41,6 +41,7 @@ class AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!SupabaseConfig.isInitialized) {
+      ref.watch(latestMarketRateProvider);
       return const HomeShell();
     }
 

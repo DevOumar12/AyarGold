@@ -47,14 +47,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _refreshLiveRate() async {
     setState(() => _refreshingRate = true);
     try {
-      final snapshot = await ref.read(marketRateServiceProvider).refreshNow();
+      final service = ref.read(marketRateServiceProvider);
+      final snapshot = await service.refreshNow();
       if (snapshot != null) {
+        await service.saveLocalCache(ref.read(secureStorageProvider), snapshot);
         ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
         final unit = ref.read(currencyUnitProvider);
         _manual22kCtrl.text =
             CurrencyConverter.toDisplay(snapshot.base22kMru, unit).toString();
         ref.invalidate(latestMarketRateProvider);
-        _snack('تم تحديث السعر العالمي لعيار 22 بنجاح.');
+        _snack('تم تحديث سعر العيار العالمي بنجاح.');
       } else {
         _snack('السعر التلقائي يتطلب تفعيل Supabase Edge Function.');
       }
@@ -112,7 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'العملة وتسعير عيار 22',
+                    'العملة وتسعير العيار',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 14),
@@ -158,7 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'السعر المرجعي الحالي (22K)',
+                          'سعر العيار الحالي',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textMuted(context),
@@ -183,7 +185,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           const TextInputType.numberWithOptions(decimal: true),
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: 'سعر غرام عيار 22 ($unitCode)',
+                        labelText: 'سعر غرام العيار ($unitCode)',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -196,7 +198,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ref.read(base22MruProvider.notifier).state =
                               CurrencyConverter.fromDisplay(parsed, unit);
                           Navigator.pop(ctx);
-                          _snack('تم تحديث السعر اليدوي لعيار 22.');
+                          _snack('تم تحديث سعر العيار اليدوي.');
                         }
                       },
                       child: const Text('اعتماد السعر اليدوي'),
@@ -313,7 +315,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _SettingsPillRow(
           icon: Icons.monetization_on_outlined,
           iconColor: AppColors.okColor(context),
-          title: 'العملة وتسعير عيار 22',
+          title: 'العملة وتسعير العيار',
           trailingText: unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
           onTap: _openCurrencyAndPricingSheet,
         ),

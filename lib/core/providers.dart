@@ -61,14 +61,23 @@ final marketRateServiceProvider = Provider<MarketRateService>(
   (ref) => const MarketRateService(),
 );
 
-/// أحدث سعر سوق مخزّن في السحابة.
+/// أحدث سعر سوق من GoldAPI (مع تحديث تلقائي وحفظ محلي للعمل Offline).
 final latestMarketRateProvider = FutureProvider<MarketRateSnapshot?>((ref) async {
-  final snapshot = await ref.watch(marketRateServiceProvider).fetchLatestCached();
-  if (snapshot != null &&
-      ref.read(pricingSourceProvider) == PricingSource.api) {
-    ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
+  final service = ref.watch(marketRateServiceProvider);
+  final storage = ref.watch(secureStorageProvider);
+
+  // تحميل آخر سعر محفوظ محلياً فوراً حتى لا يظهر سعر افتراضي قديم
+  final local = await service.readLocalCached(storage);
+  if (local != null && ref.read(pricingSourceProvider) == PricingSource.api) {
+    ref.read(base22MruProvider.notifier).state = local.base22kMru;
   }
-  return snapshot;
+
+  // جلب أو تحديث السعر الحي من GoldAPI عبر Supabase
+  final live = await service.fetchOrRefresh(storage: storage);
+  if (live != null && ref.read(pricingSourceProvider) == PricingSource.api) {
+    ref.read(base22MruProvider.notifier).state = live.base22kMru;
+  }
+  return live ?? local;
 });
 
 /// خدمة المزامنة الثنائية Drift ↔ Supabase.

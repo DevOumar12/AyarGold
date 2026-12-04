@@ -22,6 +22,7 @@ class SecureStorageService {
   static const _kPhone = 'ayar_profile_phone';
   static const _kCompanyEmail = 'ayar_profile_company_email';
   static const _kAddress = 'ayar_profile_address';
+  static const _kLastMarketRate = 'ayar_last_market_rate_json';
 
   Future<void> saveSessionToken(String token) =>
       _storage.write(key: _kAccessToken, value: token);
@@ -72,6 +73,12 @@ class SecureStorageService {
       'address': (await _storage.read(key: _kAddress)) ?? '',
     };
   }
+
+  Future<void> saveLastMarketRateJson(String jsonStr) =>
+      _storage.write(key: _kLastMarketRate, value: jsonStr);
+
+  Future<String?> readLastMarketRateJson() =>
+      _storage.read(key: _kLastMarketRate);
 
   Future<void> clearAll() => _storage.deleteAll();
 }

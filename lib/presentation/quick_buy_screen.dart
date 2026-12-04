@@ -36,6 +36,38 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   final _weight = TextEditingController();
   final _karat = TextEditingController();
   String? _selectedBatchId;
+  bool _refreshingRate = false;
+
+  Future<void> _refreshGoldApi() async {
+    setState(() => _refreshingRate = true);
+    try {
+      final service = ref.read(marketRateServiceProvider);
+      final storage = ref.read(secureStorageProvider);
+      final snapshot = await service.refreshNow();
+      if (snapshot != null) {
+        await service.saveLocalCache(storage, snapshot);
+        ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
+        ref.invalidate(latestMarketRateProvider);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('تم تحديث سعر العيار مباشرة من GoldAPI.'),
+            ),
+          );
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'تعذّر التحديث — تأكد من تشغيل التطبيق بمفاتيح Supabase أو GOLDAPI_KEY.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshingRate = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -161,7 +193,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'السعر المرجعي (عيار 22)',
+                              'سعر العيار المرجعي',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textMuted(context),
@@ -188,7 +220,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '${pricingSource == PricingSource.api ? 'API' : 'يدوي'} • $unitCode',
+                          '${pricingSource == PricingSource.api ? 'GoldAPI' : 'يدوي'} • $unitCode',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -196,6 +228,25 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                           ),
                         ),
                       ),
+                      if (pricingSource == PricingSource.api) ...[
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: 'تحديث السعر من GoldAPI',
+                          onPressed: _refreshingRate ? null : _refreshGoldApi,
+                          icon: _refreshingRate
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.refresh_rounded,
+                                  color: AppColors.primary,
+                                ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

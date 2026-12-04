@@ -459,7 +459,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                           child: AppDashedCard(
                             icon: Icons.currency_exchange_rounded,
                             label:
-                                'عيار 22\n${_numFmt.format(base22Disp.toDouble())}',
+                                'العيار\n${_numFmt.format(base22Disp.toDouble())}',
                             onTap: () => widget.onSwitchTab(3),
                           ),
                         ),

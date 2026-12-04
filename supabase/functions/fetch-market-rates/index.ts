@@ -44,23 +44,39 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Fetch both APIs in parallel
+    // Fetch both APIs in parallel (with automatic free fallback if GoldAPI.io monthly quota is exceeded)
     const [goldRes, fxRes] = await Promise.all([
-      fetch("https://www.goldapi.io/api/XAU/USD", {
-        headers: {
-          "x-access-token": goldApiKey,
-          "Content-Type": "application/json",
-        },
-      }),
+      goldApiKey
+        ? fetch("https://www.goldapi.io/api/XAU/USD", {
+            headers: {
+              "x-access-token": goldApiKey,
+              "Content-Type": "application/json",
+            },
+          })
+        : Promise.resolve(new Response(null, { status: 403 })),
       fetch(`https://v6.exchangerate-api.com/v6/${exchangeRateKey}/latest/USD`),
     ]);
 
-    if (!goldRes.ok) {
-      const detail = await goldRes.text();
-      return jsonResponse(
-        { error: "Failed to fetch GoldAPI.io", status: goldRes.status, detail },
-        502,
-      );
+    let xauUsd = NaN;
+    let rateSource = "GoldAPI.io";
+
+    if (goldRes.ok) {
+      const goldJson = await goldRes.json();
+      xauUsd = Number(goldJson?.price);
+    }
+
+    if (!Number.isFinite(xauUsd) || xauUsd <= 0) {
+      const fallbackRes = await fetch("https://api.gold-api.com/price/XAU");
+      if (!fallbackRes.ok) {
+        const detail = await fallbackRes.text();
+        return jsonResponse(
+          { error: "Failed to fetch live gold price", status: fallbackRes.status, detail },
+          502,
+        );
+      }
+      const fallbackJson = await fallbackRes.json();
+      xauUsd = Number(fallbackJson?.price);
+      rateSource = "Gold-API";
     }
 
     if (!fxRes.ok) {
@@ -71,14 +87,11 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const goldJson = await goldRes.json();
     const fxJson = await fxRes.json();
-
-    const xauUsd = Number(goldJson?.price);
     const usdToMru = Number(fxJson?.conversion_rates?.MRU);
 
     if (!Number.isFinite(xauUsd) || xauUsd <= 0) {
-      return jsonResponse({ error: "Invalid XAU/USD price from GoldAPI.io" }, 502);
+      return jsonResponse({ error: "Invalid XAU/USD price" }, 502);
     }
     if (!Number.isFinite(usdToMru) || usdToMru <= 0) {
       return jsonResponse({ error: "Invalid USD/MRU rate from ExchangeRate-API" }, 502);
@@ -89,7 +102,7 @@ Deno.serve(async (req: Request) => {
       .insert({
         xau_usd: xauUsd,
         usd_to_mru: usdToMru,
-        source: "API",
+        source: rateSource,
       })
       .select("id, xau_usd, usd_to_mru, base_22k_mru, source, updated_at")
       .single();

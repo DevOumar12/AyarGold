@@ -350,7 +350,7 @@ class PdfService {
               headers: [
                 'الوزن (غرام)',
                 'العيار المقاس',
-                'سعر عيار 22 ($unitCode)',
+                'سعر العيار ($unitCode)',
                 'الإجمالي ($unitCode)',
               ],
               data: [

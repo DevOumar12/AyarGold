@@ -697,7 +697,7 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                             child: TextField(
                               controller: _noteCtrl,
                               decoration: const InputDecoration(
-                                hintText: 'مثال: دفعة شراء ذهب عيار 22...',
+                                hintText: 'مثال: دفعة شراء ذهب...',
                               ),
                             ),
                           ),
