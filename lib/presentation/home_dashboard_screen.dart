@@ -11,6 +11,8 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import 'account_profile_screen.dart';
+import 'daily_gold_price_screen.dart';
+import 'sales_screen.dart';
 import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
 
@@ -450,18 +452,26 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: AppDashedCard(
-                            icon: Icons.people_outline_rounded,
-                            label: 'دفتر\nالعملاء',
-                            onTap: () => widget.onSwitchTab(1),
+                            icon: Icons.sell_outlined,
+                            label: 'المبيعات\nوالأرباح',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SalesScreen(),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: AppDashedCard(
-                            icon: Icons.currency_exchange_rounded,
+                            icon: Icons.show_chart_rounded,
                             label:
-                                'العيار\n${_numFmt.format(base22Disp.toDouble())}',
-                            onTap: () => widget.onSwitchTab(3),
+                                'سعر اليوم\n${_numFmt.format(base22Disp.toDouble() * (24 / 22))}',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const DailyGoldPriceScreen(),
+                              ),
+                            ),
                           ),
                         ),
                       ],

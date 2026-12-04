@@ -206,6 +206,10 @@ class AppDatabase extends _$AppDatabase {
         ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
       .watch();
 
+  /// متابعة جميع تقسيمات الدفع (لربط التكلفة والوسيلة بالمبيعات).
+  Stream<List<PaymentSplit>> watchAllPaymentSplits() =>
+      select(paymentSplits).watch();
+
   /// متابعة وسائل الدفع ودفعات السداد المرتبطة بمعاملة محددة.
   Stream<List<PaymentSplit>> watchTransactionSplits(String transactionId) =>
       (select(paymentSplits)
@@ -251,6 +255,7 @@ class AppDatabase extends _$AppDatabase {
     required Decimal weightedKarat,
     required Decimal base22Mru,
     required Decimal salePriceMru,
+    Decimal? totalCostMru,
     required String paymentMethod,
     required String splitId,
     String? buyerCustomerId,
@@ -279,13 +284,16 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
-      // تسجيل وسيلة الدفع الخاصة بالبيع
+      // تسجيل وسيلة الدفع الخاصة بالبيع (مع حفظ التكلفة الفعلية لحساب نسبة الربح بدقة)
       await into(paymentSplits).insert(
         PaymentSplitsCompanion.insert(
           id: splitId,
           transactionId: sellTransactionId,
           method: paymentMethod,
           amountMru: salePriceMru,
+          receiptPath: Value(
+            totalCostMru != null ? 'COST:${totalCostMru.toString()}' : null,
+          ),
         ),
       );
 

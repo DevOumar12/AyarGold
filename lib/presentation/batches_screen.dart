@@ -732,6 +732,7 @@ class _SellOperationsSheetState extends ConsumerState<_SellOperationsSheet> {
         weightedKarat: weightedKarat,
         base22Mru: base22Mru,
         salePriceMru: saleMru,
+        totalCostMru: totalCostMru,
         paymentMethod: _paymentMethod,
         splitId: _uuid.v4(),
         buyerCustomerId: buyerId,
