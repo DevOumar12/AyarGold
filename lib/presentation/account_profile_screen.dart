@@ -625,25 +625,34 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
                           ],
                         ),
                       ),
-                      if (user != null) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () async {
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          if (user != null) {
                             await ref.read(authRepositoryProvider).signOut();
-                            if (context.mounted) Navigator.pop(context);
-                          },
-                          icon: Icon(
-                            Icons.logout_rounded,
+                          } else {
+                            await ref
+                                .read(secureStorageProvider)
+                                .clearSessionToken();
+                          }
+                          ref.read(localAuthenticatedProvider.notifier).state =
+                              false;
+                          if (context.mounted) {
+                            Navigator.of(context)
+                                .popUntil((route) => route.isFirst);
+                          }
+                        },
+                        icon: Icon(
+                          Icons.logout_rounded,
+                          color: AppColors.dangerColor(context),
+                        ),
+                        label: Text(
+                          'تسجيل الخروج',
+                          style: TextStyle(
                             color: AppColors.dangerColor(context),
                           ),
-                          label: Text(
-                            'تسجيل الخروج',
-                            style: TextStyle(
-                              color: AppColors.dangerColor(context),
-                            ),
-                          ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),

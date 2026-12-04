@@ -46,6 +46,10 @@ class AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!SupabaseConfig.isInitialized) {
+      final isLocalAuthed = ref.watch(localAuthenticatedProvider);
+      if (!isLocalAuthed) {
+        return const LoginScreen();
+      }
       ref.watch(latestMarketRateProvider);
       return const HomeShell();
     }

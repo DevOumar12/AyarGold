@@ -1,11 +1,14 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
+import '../../core/supabase_config.dart';
 import '../../core/theme.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../widgets/app_surface.dart';
 import 'otp_verification_screen.dart';
 
+/// شاشة استعادة كلمة المرور عبر رمز التحقق OTP.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -33,14 +36,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       _error = null;
     });
     try {
-      final ttl = await ref.read(authRepositoryProvider).sendOtp(
-            recipient: _emailCtrl.text,
-            channel: OtpChannel.email,
-            purpose: OtpPurpose.resetPassword,
-          );
+      var ttl = 180;
+      if (SupabaseConfig.isInitialized) {
+        ttl = await ref.read(authRepositoryProvider).sendOtp(
+              recipient: _emailCtrl.text,
+              channel: OtpChannel.email,
+              purpose: OtpPurpose.resetPassword,
+            );
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
           builder: (_) => OtpVerificationScreen(
             recipient: _emailCtrl.text.trim(),
             channel: OtpChannel.email,
@@ -58,57 +64,148 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: buildDarkTheme(),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('استعادة كلمة المرور')),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            // 1. بطاقة الرأس العلوي
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
                 children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  const AppIconBadge(
+                    icon: Icons.lock_reset_rounded,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 10),
                   const Text(
-                    'أدخل بريدك الإلكتروني المسجل وسنرسل لك رمز تحقق مكوناً من 6 أرقام عبر Brevo.',
-                    style: TextStyle(color: AppColors.darkMuted),
-                  ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'البريد الإلكتروني',
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                    validator: (v) => (v == null || !v.contains('@'))
-                        ? 'يرجى إدخال بريد إلكتروني صحيح'
-                        : null,
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 14),
-                    Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _loading ? null : _sendResetOtp,
-                    child: _loading
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: AppColors.ink,
-                            ),
-                          )
-                        : const Text('إرسال رمز التحقق'),
+                    'نسيت كلمة المرور',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                   ),
                 ],
               ),
             ),
-          ),
+
+            const SizedBox(height: 18),
+
+            // 2. بطاقة النموذج
+            AppCard(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft(context),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.mark_email_read_outlined,
+                          color: AppColors.primary,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'استعادة حسابك',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'أدخل بريدك الإلكتروني المسجل وسنرسل لك رمز تحقق مكوناً من 6 أرقام.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textMuted(context),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'البريد الإلكتروني',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textMuted(context),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(
+                        hintText: 'merchant@example.com',
+                        prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                      ),
+                      validator: (v) => (v == null || !v.contains('@'))
+                          ? 'يرجى إدخال بريد إلكتروني صحيح'
+                          : null,
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerColor(context)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dangerColor(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x44C89B1E),
+                            blurRadius: 14,
+                            offset: Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: FilledButton(
+                        onPressed: _loading ? null : _sendResetOtp,
+                        child: _loading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('إرسال رمز التحقق'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

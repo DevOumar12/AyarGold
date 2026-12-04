@@ -140,3 +140,6 @@ class MerchantProfileState {
 final merchantProfileProvider = StateProvider<MerchantProfileState>(
   (ref) => const MerchantProfileState(),
 );
+
+/// حالة الجلسة المحلية (تُظهر شاشة تسجيل الدخول عند فتح التطبيق وتسمح بتسجيل الخروج في الوضع المحلي).
+final localAuthenticatedProvider = StateProvider<bool>((ref) => false);

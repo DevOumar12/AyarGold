@@ -13,7 +13,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          localAuthenticatedProvider.overrideWith((ref) => true),
+        ],
         child: const GoldAyarApp(showSplash: false),
       ),
     );
