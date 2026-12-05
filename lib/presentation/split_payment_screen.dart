@@ -399,10 +399,10 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                         ),
                       ),
                       Text(
-                        widget.batch.name,
+                        '${_numFmt.format(totalDisp.toDouble())} $unitCode',
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.primary,
                         ),
                       ),
@@ -540,9 +540,11 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                                   key: ValueKey(unit),
                                   initialValue: unit,
                                   isDense: true,
+                                  isExpanded: true,
+                                  iconSize: 18,
                                   decoration: const InputDecoration(
                                     contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 10,
+                                      horizontal: 8,
                                       vertical: 12,
                                     ),
                                   ),
@@ -551,8 +553,9 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                                       value: CurrencyUnit.mro,
                                       child: Text(
                                         'MRO',
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 13,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -561,8 +564,9 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                                       value: CurrencyUnit.mru,
                                       child: Text(
                                         'MRU',
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 13,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
