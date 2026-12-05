@@ -9,8 +9,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabaseConfig {
   const SupabaseConfig._();
 
-  static const url = String.fromEnvironment('SUPABASE_URL');
-  static const anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://zcqvlagkrkdvqascomtd.supabase.co',
+  );
+  static const anonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: 'sb_publishable_h6VeoSbcucUEpX8hcgaVWA_OOJP566a',
+  );
 
   static bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
 
