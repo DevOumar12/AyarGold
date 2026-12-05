@@ -189,49 +189,19 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'سعر العيار المرجعي',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textMuted(context),
-                              ),
-                            ),
-                            Text(
-                              '${formatMoney(base22, unit)} $unitCode / غ',
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.recessedBg(context),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                         child: Text(
-                          '${pricingSource == PricingSource.api ? 'GoldAPI' : 'يدوي'} • $unitCode',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textMuted(context),
+                          '${formatMoney(base22, unit)} $unitCode / غ',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
                       if (pricingSource == PricingSource.api) ...[
                         const SizedBox(width: 6),
                         IconButton(
-                          tooltip: 'تحديث السعر من GoldAPI',
+                          tooltip: 'تحديث السعر',
                           onPressed: _refreshingRate ? null : _refreshGoldApi,
                           icon: _refreshingRate
                               ? const SizedBox(
