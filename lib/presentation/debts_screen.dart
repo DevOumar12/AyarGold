@@ -897,7 +897,9 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '$unitLabel (${customer.balanceMru >= Decimal.zero ? 'عليه للمحل' : 'له لدى المحل'})',
+                                        customer.balanceMru == Decimal.zero
+                                            ? '$unitLabel (الرصيد متعادل)'
+                                            : '$unitLabel (${customer.balanceMru > Decimal.zero ? 'عليه للمحل' : 'له لدى المحل'})',
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,

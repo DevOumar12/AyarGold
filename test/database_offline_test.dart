@@ -87,8 +87,8 @@ void main() {
     expect(totalWeight, Decimal.fromInt(500));
 
     final customers = await db.watchCustomers().first;
-    // 50 × 10,000 MRU = 500,000 MRU
-    expect(customers.single.balanceMru, Decimal.fromInt(500000));
+    // البائع للمحل له مبلغ لدى المحل (سالب): -50 × 10,000 MRU = -500,000 MRU
+    expect(customers.single.balanceMru, -Decimal.fromInt(500000));
   });
 
   test('إغلاق الدفعة وحساب العيار المتوسط الموزون وصافي الربح', () async {

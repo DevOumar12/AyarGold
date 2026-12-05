@@ -92,9 +92,10 @@ class AppDatabase extends _$AppDatabase {
       if (customerId != null && effectiveDebt > Decimal.zero) {
         final c = await (select(customers)..where((t) => t.id.equals(customerId)))
             .getSingle();
+        // البائع للمحل يصبح له مبلغ لدى المحل (رصيد سالب = له لدى المحل)
         await (update(customers)..where((t) => t.id.equals(customerId))).write(
           CustomersCompanion(
-            balanceMru: Value(c.balanceMru + effectiveDebt),
+            balanceMru: Value(c.balanceMru - effectiveDebt),
             updatedAt: Value(DateTime.now()),
           ),
         );
@@ -238,11 +239,19 @@ class AppDatabase extends _$AppDatabase {
           receiptPath: Value(nowIso),
         ),
       );
+      final txRow = await (select(transactions)
+            ..where((t) => t.id.equals(transactionId)))
+          .getSingle();
       final c = await (select(customers)..where((t) => t.id.equals(customerId)))
           .getSingle();
+      // في عملية البيع (عليه للمحل): السداد ينقص رصيده الموجب (-).
+      // في عملية الشراء (له لدى المحل): سداد المحل له يرفع رصيده السالب نحو الصفر (+).
+      final nextBalance = txRow.type == 'SELL'
+          ? c.balanceMru - amountMru
+          : c.balanceMru + amountMru;
       await (update(customers)..where((t) => t.id.equals(customerId))).write(
         CustomersCompanion(
-          balanceMru: Value(c.balanceMru - amountMru),
+          balanceMru: Value(nextBalance),
           updatedAt: Value(DateTime.now()),
         ),
       );
