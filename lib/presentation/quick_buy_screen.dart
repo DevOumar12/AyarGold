@@ -36,38 +36,6 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   final _weight = TextEditingController();
   final _karat = TextEditingController();
   String? _selectedBatchId;
-  bool _refreshingRate = false;
-
-  Future<void> _refreshGoldApi() async {
-    setState(() => _refreshingRate = true);
-    try {
-      final service = ref.read(marketRateServiceProvider);
-      final storage = ref.read(secureStorageProvider);
-      final snapshot = await service.refreshNow();
-      if (snapshot != null) {
-        await service.saveLocalCache(storage, snapshot);
-        ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
-        ref.invalidate(latestMarketRateProvider);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('تم تحديث سعر العيار مباشرة من GoldAPI.'),
-            ),
-          );
-        }
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'تعذّر التحديث — تأكد من تشغيل التطبيق بمفاتيح Supabase أو GOLDAPI_KEY.',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _refreshingRate = false);
-    }
-  }
 
   @override
   void dispose() {
@@ -137,11 +105,9 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(currencyUnitProvider);
-    final pricingSource = ref.watch(pricingSourceProvider);
     final base22 = ref.watch(base22MruProvider);
     final db = ref.watch(appDatabaseProvider);
 
-    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
     final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
     final w = _parse(_weight.text);
     final k = _parse(_karat.text);
@@ -179,51 +145,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                // 1. بطاقة السعر المرجعي (عيار 22)
-                AppCard(
-                  child: Row(
-                    children: [
-                      const AppIconBadge(
-                        icon: Icons.scale_rounded,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '${formatMoney(base22, unit)} $unitCode / غ',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                      if (pricingSource == PricingSource.api) ...[
-                        const SizedBox(width: 6),
-                        IconButton(
-                          tooltip: 'تحديث السعر',
-                          onPressed: _refreshingRate ? null : _refreshGoldApi,
-                          icon: _refreshingRate
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.refresh_rounded,
-                                  color: AppColors.primary,
-                                ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // 2. بطاقة إدخال الوزن والعيار
+                // بطاقة إدخال الوزن والعيار
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

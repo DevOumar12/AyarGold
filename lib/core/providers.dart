@@ -21,8 +21,8 @@ final currencyUnitProvider =
 final pricingSourceProvider =
     StateProvider<PricingSource>((ref) => PricingSource.api);
 
-/// تفعيل الوضع الداكن (SRS 4.4 & 6.2).
-final isDarkModeProvider = StateProvider<bool>((ref) => true);
+/// تفعيل الوضع الداكن (الوضع الفاتح هو الافتراضي).
+final isDarkModeProvider = StateProvider<bool>((ref) => false);
 
 /// سعر غرام عيار 22 بالأوقية الجديدة (MRU).
 /// يبدأ بقيمة افتراضية (5,000 MRU = 50,000 MRO) ويتحدث تلقائياً من Supabase market_rates.
