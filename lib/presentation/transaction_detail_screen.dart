@@ -215,7 +215,9 @@ class _TransactionDetailScreenState
     final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
     final tx = widget.transaction;
     final totalDisp = CurrencyConverter.toDisplay(tx.totalMru, unit);
-    final baseDisp = CurrencyConverter.toDisplay(tx.base22Mru, unit);
+    final gramPriceDisp = tx.weightGrams > Decimal.zero
+        ? totalDisp.toDouble() / tx.weightGrams.toDouble()
+        : CurrencyConverter.toDisplay(tx.base22Mru, unit).toDouble();
 
     final typeLabel = switch (tx.type) {
       'SELL' => 'عملية بيع',
@@ -459,7 +461,7 @@ class _TransactionDetailScreenState
                               child: Column(
                                 children: [
                                   Text(
-                                    'سعر العيار',
+                                    'سعر الغرام',
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: AppColors.textMuted(context),
@@ -467,7 +469,7 @@ class _TransactionDetailScreenState
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    _numFmt.format(baseDisp.toDouble()),
+                                    _numFmt.format(gramPriceDisp),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
