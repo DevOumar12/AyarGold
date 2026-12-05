@@ -135,23 +135,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. الشعار والعنوان
+                    // 1. الشعار (كبير وشفاف بدون إطار أو خلفية بيضاء)
                     Center(
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.primarySoft(context),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Image.asset(
-                          'assets/images/app_icon.png',
-                          fit: BoxFit.contain,
-                        ),
+                      child: Image.asset(
+                        'assets/images/logo_transparent.png',
+                        height: 126,
+                        fit: BoxFit.contain,
                       ),
                     ),
                     const SizedBox(height: 16),

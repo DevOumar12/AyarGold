@@ -302,21 +302,11 @@ class _SubscriptionPlansScreenState
                         ),
                       ),
                     ),
-                    Container(
-                      width: 48,
-                      height: 48,
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1A160B),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      child: Image.asset(
-                        'assets/images/app_icon.png',
-                        fit: BoxFit.contain,
-                      ),
+                    Image.asset(
+                      'assets/images/logo_transparent.png',
+                      width: 54,
+                      height: 54,
+                      fit: BoxFit.contain,
                     ),
                   ],
                 ),

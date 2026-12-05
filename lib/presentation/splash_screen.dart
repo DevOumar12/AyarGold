@@ -67,9 +67,9 @@ class _AppSplashScreenState extends State<AppSplashScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Image.asset(
-                    'assets/images/app_icon.png',
-                    width: 120,
-                    height: 120,
+                    'assets/images/logo_transparent.png',
+                    width: 150,
+                    height: 150,
                   ),
                   const SizedBox(height: 16),
                   const Text(
