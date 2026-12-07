@@ -62,7 +62,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
       );
     }
     final id = _uuid.v4();
-    const name = 'الجلسة 0001';
+    const name = 'السبيكة 0001';
     await ref.read(appDatabaseProvider).createBatch(
           id: id,
           name: name,

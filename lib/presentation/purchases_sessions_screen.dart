@@ -15,7 +15,7 @@ import 'quick_buy_screen.dart';
 import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
 
-/// صفحة المشتريات (قائمة جلسات الشراء: الجلسة 0001، الجلسة 0002، ...).
+/// صفحة المشتريات (قائمة السبائك: السبيكة 0001، السبيكة 0002، ...).
 class PurchasesSessionsScreen extends ConsumerStatefulWidget {
   const PurchasesSessionsScreen({super.key, this.showBackButton = true});
 
@@ -41,7 +41,7 @@ class _PurchasesSessionsScreenState
   Future<void> _createNewSession(List<GoldBatche> existing) async {
     final nextNum = existing.length + 1;
     final formatted = nextNum.toString().padLeft(4, '0');
-    final name = 'الجلسة $formatted';
+    final name = 'السبيكة $formatted';
     final id = _uuid.v4();
 
     await ref.read(appDatabaseProvider).createBatch(
@@ -93,7 +93,7 @@ class _PurchasesSessionsScreenState
             widget.showBackButton ? 32 : 110,
           ),
           children: [
-            // 1. الرأس العلوي: المشتريات + زر (+ جلسة شراء) الذهبي
+            // 1. الرأس العلوي: المشتريات + زر (+ سبيكة جديدة) الذهبي
             Row(
               children: [
                 if (widget.showBackButton)
@@ -123,7 +123,7 @@ class _PurchasesSessionsScreenState
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '${all.length} جلسة',
+                    '${all.length} سبيكة',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -164,7 +164,7 @@ class _PurchasesSessionsScreenState
                             ),
                             SizedBox(width: 4),
                             Text(
-                              'جلسة شراء',
+                              'سبيكة جديدة',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
@@ -192,7 +192,7 @@ class _PurchasesSessionsScreenState
                       controller: _searchCtrl,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: 'ابحث عن الجلسة...',
+                        hintText: 'ابحث عن السبيكة...',
                         prefixIcon: Icon(
                           Icons.search_rounded,
                           size: 20,
@@ -209,7 +209,7 @@ class _PurchasesSessionsScreenState
                 const SizedBox(width: 8),
                 AppSquareIconButton(
                   icon: Icons.swap_vert_rounded,
-                  tooltip: 'ترتيب الجلسات',
+                  tooltip: 'ترتيب السبائك',
                   active: _sortOldestFirst,
                   onTap: () =>
                       setState(() => _sortOldestFirst = !_sortOldestFirst),
@@ -225,7 +225,7 @@ class _PurchasesSessionsScreenState
 
             const SizedBox(height: 16),
 
-            // 3. قائمة الجلسات (الجلسة 0002، الجلسة 0001...)
+            // 3. قائمة السبائك (السبيكة 0002، السبيكة 0001...)
             if (filtered.isEmpty)
               AppCard(
                 padding: const EdgeInsets.symmetric(
@@ -241,7 +241,7 @@ class _PurchasesSessionsScreenState
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'لا توجد جلسات شراء بعد',
+                      'لا توجد سبائك بعد',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -249,7 +249,7 @@ class _PurchasesSessionsScreenState
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'اضغط «+ جلسة شراء» لفتح جلسة جديدة وتسجيل عمليات الشراء بداخلها.',
+                      'اضغط «+ سبيكة جديدة» لفتح سبيكة جديدة وتسجيل عمليات الشراء بداخلها.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -391,7 +391,7 @@ class _SessionRowCard extends ConsumerWidget {
   }
 }
 
-/// صفحة تفاصيل جلسة الشراء مع تحليل الربح والخسارة (رابح / خاسر + %) بناءً على مجموع الغرامات والعيار.
+/// صفحة تفاصيل السبيكة مع تحليل الربح والخسارة (رابح / خاسر + %) بناءً على مجموع الغرامات والعيار.
 class PurchaseSessionDetailScreen extends ConsumerStatefulWidget {
   const PurchaseSessionDetailScreen({super.key, required this.session});
 
@@ -509,7 +509,7 @@ class _PurchaseSessionDetailScreenState
                   )
                 : Decimal.zero;
 
-            // إذا تم بيع الجلسة بالكامل نحسب الربح المحقق من المبيعات، وإلا الربح/الخسارة التقديرية بالسعر الحالي
+            // إذا تم بيع السبيكة بالكامل نحسب الربح المحقق من المبيعات، وإلا الربح/الخسارة التقديرية بالسعر الحالي
             final soldRevenueMru = sellTxs.fold<Decimal>(
               Decimal.zero,
               (sum, t) => sum + t.totalMru,
@@ -547,7 +547,7 @@ class _PurchaseSessionDetailScreenState
 
             return Column(
               children: [
-                // 1. الرأس العلوي: زر رجوع + اسم الجلسة
+                // 1. الرأس العلوي: زر رجوع + اسم السبيكة
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   child: Row(
@@ -575,7 +575,7 @@ class _PurchaseSessionDetailScreenState
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                     children: [
-                      // 2. بطاقة ملخص الجلسة وتحليل الربح والخسارة (رابح / خاسر + %)
+                      // 2. بطاقة ملخص السبيكة وتحليل الربح والخسارة (رابح / خاسر + %)
                       AppCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -593,7 +593,7 @@ class _PurchaseSessionDetailScreenState
                                 const SizedBox(width: 8),
                                 const Expanded(
                                   child: Text(
-                                    'ملخص الجلسة والربح',
+                                    'ملخص السبيكة والربح',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
@@ -865,7 +865,7 @@ class _PurchaseSessionDetailScreenState
                                 ),
                                 icon: const Icon(Icons.sell_outlined, size: 19),
                                 label: Text(
-                                  'بيع الجلسة (${unsoldTxs.length} عملية)',
+                                  'بيع السبيكة (${unsoldTxs.length} عملية)',
                                 ),
                               ),
                             ],
@@ -909,7 +909,7 @@ class _PurchaseSessionDetailScreenState
                           const SizedBox(width: 8),
                           AppSquareIconButton(
                             icon: Icons.picture_as_pdf_outlined,
-                            tooltip: 'تصدير تقرير الجلسة PDF',
+                            tooltip: 'تصدير تقرير السبيكة PDF',
                             onTap: _exporting
                                 ? null
                                 : () => _exportSessionPdf(
@@ -924,7 +924,7 @@ class _PurchaseSessionDetailScreenState
 
                       const SizedBox(height: 14),
 
-                      // 4. جدول عمليات الجلسة (التاريخ | البيان | المبلغ)
+                      // 4. جدول عمليات السبيكة (التاريخ | البيان | المبلغ)
                       AppCard(
                         padding: EdgeInsets.zero,
                         radius: 18,
@@ -982,7 +982,7 @@ class _PurchaseSessionDetailScreenState
                               Padding(
                                 padding: const EdgeInsets.all(26),
                                 child: Text(
-                                  'لا توجد عمليات شراء في هذه الجلسة بعد — اضغط «+ عملية شراء».',
+                                  'لا توجد عمليات شراء في هذه السبيكة بعد — اضغط «+ عملية شراء».',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -1085,7 +1085,7 @@ class _PurchaseSessionDetailScreenState
   }
 }
 
-/// نافذة بيع الجلسة بالكامل مع حساب نسبة الربح/الخسارة ووسيلة الدفع وبيانات المشتري.
+/// نافذة بيع السبيكة بالكامل مع حساب نسبة الربح/الخسارة ووسيلة الدفع وبيانات المشتري.
 class _SellSessionSheet extends ConsumerStatefulWidget {
   const _SellSessionSheet({
     required this.session,
@@ -1204,7 +1204,7 @@ class _SellSessionSheetState extends ConsumerState<_SellSessionSheet> {
       if (mounted) {
         Navigator.pop(context, true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم بيع الجلسة وتسجيل العملية بنجاح.')),
+          const SnackBar(content: Text('تم بيع السبيكة وتسجيل العملية بنجاح.')),
         );
       }
     } finally {
