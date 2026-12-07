@@ -383,9 +383,9 @@ class FloatingBottomNavBar extends StatelessWidget {
                 ),
               ),
               _NavItem(
-                icon: Icons.inventory_2_outlined,
-                activeIcon: Icons.inventory_2_rounded,
-                label: 'العمليات',
+                icon: Icons.shopping_bag_outlined,
+                activeIcon: Icons.shopping_bag_rounded,
+                label: 'المشتريات',
                 active: currentIndex == 2,
                 onTap: () => onSelect(2),
               ),

@@ -5,9 +5,9 @@ import 'core/providers.dart';
 import 'core/supabase_config.dart';
 import 'core/theme.dart';
 import 'presentation/auth/login_screen.dart';
-import 'presentation/batches_screen.dart';
 import 'presentation/debts_screen.dart';
 import 'presentation/home_dashboard_screen.dart';
+import 'presentation/purchases_sessions_screen.dart';
 import 'presentation/quick_buy_screen.dart';
 import 'presentation/settings_screen.dart';
 import 'presentation/splash_screen.dart';
@@ -106,7 +106,7 @@ class _HomeShellState extends State<HomeShell> {
         onSwitchTab: (i) => setState(() => _index = i),
       ),
       const DebtsScreen(),
-      const BatchesScreen(),
+      const PurchasesSessionsScreen(showBackButton: false),
       const SettingsScreen(),
     ];
 
