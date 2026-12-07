@@ -487,6 +487,12 @@ class _PurchaseSessionDetailScreenState
         logoPath: profile.avatarPath,
       );
       await pdf.sharePdf(file, subject: 'تقرير ${widget.session.name}');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر تصدير ملف PDF: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }

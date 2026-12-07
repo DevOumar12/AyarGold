@@ -186,6 +186,7 @@ class PdfService {
     String? shopAddress,
     String? shopEmail,
     String? logoPath,
+    Directory? outputDir,
   }) async {
     final theme = await _buildArabicTheme();
     final pdf = pw.Document(theme: theme);
@@ -403,9 +404,7 @@ class PdfService {
             decoration: pw.BoxDecoration(
               color: charcoal,
               borderRadius: pw.BorderRadius.circular(12),
-              border: pw.Border(
-                bottom: pw.BorderSide(color: gold, width: 3.5),
-              ),
+              border: pw.Border.all(color: gold, width: 1.5),
             ),
             child: pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -850,13 +849,11 @@ class PdfService {
       ),
     );
 
-    final dir = await getTemporaryDirectory();
-    final safeName =
-        batch.name.replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '_');
+    final dir = outputDir ?? await getTemporaryDirectory();
     final file = File(
       p.join(
         dir.path,
-        'report_${safeName}_${DateTime.now().millisecondsSinceEpoch}.pdf',
+        'bullion_report_${DateTime.now().millisecondsSinceEpoch}.pdf',
       ),
     );
     await file.writeAsBytes(await pdf.save());
