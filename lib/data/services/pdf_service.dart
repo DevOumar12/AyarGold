@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/currency.dart';
+import '../../domain/gold_calculator.dart';
 import '../database.dart';
 
 /// خدمة توليد ومشاركة الفواتير وكشوفات الحساب بصيغة PDF باللغة العربية RTL (FR-CM-02).
@@ -670,7 +671,11 @@ class PdfService {
                       dataCell(
                         _numFmt.format(
                           CurrencyConverter.toDisplay(
-                            sortedItems[i].base22Mru,
+                            GoldCalculator.total(
+                              weightGrams: Decimal.one,
+                              karat: sortedItems[i].measuredKarat,
+                              base22Price: sortedItems[i].base22Mru,
+                            ),
                             unit,
                           ).toDouble(),
                         ),
@@ -876,7 +881,12 @@ class PdfService {
     final theme = await _buildArabicTheme();
     final pdf = pw.Document(theme: theme);
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-    final base22Disp = CurrencyConverter.toDisplay(base22Mru, unit);
+    final karatPriceMru = GoldCalculator.total(
+      weightGrams: Decimal.one,
+      karat: measuredKarat,
+      base22Price: base22Mru,
+    );
+    final karatPriceDisp = CurrencyConverter.toDisplay(karatPriceMru, unit);
     final totalDisp = CurrencyConverter.toDisplay(totalMru, unit);
 
     const methodLabels = {
@@ -968,7 +978,7 @@ class PdfService {
                 [
                   weightGrams.toString(),
                   measuredKarat.toString(),
-                  _numFmt.format(base22Disp.toDouble()),
+                  _numFmt.format(karatPriceDisp.toDouble()),
                   _numFmt.format(totalDisp.toDouble()),
                 ],
               ],
