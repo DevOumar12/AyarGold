@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../data/database.dart';
 import 'account_profile_screen.dart';
 import 'daily_gold_price_screen.dart';
+import 'purchases_sessions_screen.dart';
 import 'sales_screen.dart';
 import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
@@ -463,10 +464,14 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                       children: [
                         Expanded(
                           child: AppDashedCard(
-                            icon: Icons.add_rounded,
-                            label: 'شراء ذهب\nسريع',
+                            icon: Icons.shopping_bag_outlined,
+                            label: 'المشتريات',
                             highlight: true,
-                            onTap: widget.onOpenQuickBuy,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PurchasesSessionsScreen(),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),

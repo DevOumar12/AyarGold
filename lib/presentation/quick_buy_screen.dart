@@ -22,9 +22,14 @@ String formatMoney(Decimal mru, CurrencyUnit unit) {
 
 /// شاشة الشراء السريع للذهب (تُفتح من زر + المركزي أو من الوصول السريع).
 class QuickBuyScreen extends ConsumerStatefulWidget {
-  const QuickBuyScreen({super.key, this.asModalPage = false});
+  const QuickBuyScreen({
+    super.key,
+    this.asModalPage = false,
+    this.fixedBatch,
+  });
 
   final bool asModalPage;
+  final GoldBatche? fixedBatch;
 
   @override
   ConsumerState<QuickBuyScreen> createState() => _QuickBuyScreenState();
@@ -47,6 +52,9 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   Decimal? _parse(String s) => Decimal.tryParse(s.trim().replaceAll(',', '.'));
 
   Future<GoldBatche> _ensureOpenBatch(List<GoldBatche> openBatches) async {
+    if (widget.fixedBatch != null) {
+      return widget.fixedBatch!;
+    }
     if (openBatches.isNotEmpty) {
       return openBatches.firstWhere(
         (b) => b.id == _selectedBatchId,
@@ -54,7 +62,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
       );
     }
     final id = _uuid.v4();
-    final name = 'سبيكة ${DateTime.now().day}/${DateTime.now().month}';
+    const name = 'الجلسة 0001';
     await ref.read(appDatabaseProvider).createBatch(
           id: id,
           name: name,
