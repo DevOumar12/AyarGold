@@ -23,10 +23,8 @@ dependencies:
   supabase_flutter: ^2.8.0
   flutter_secure_storage: ^11.2.0
   local_auth: ^2.3.0
-  pinput: ^5.0.0
   connectivity_plus: ^6.0.5
   pdf: ^3.11.1
-  printing: ^5.13.4
   share_plus: ^13.3.1
   uuid: ^4.5.1
   image_picker: ^1.1.2
@@ -60,7 +58,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - assets/fonts/
+    - assets/fonts/Cairo-Regular.ttf
+    - assets/fonts/Cairo-Bold.ttf
   fonts:
     - family: IBMPlexSansArabic
       fonts:
@@ -73,16 +72,4 @@ flutter:
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
-          weight: 800
-    - family: Cairo
-      fonts:
-        - asset: assets/fonts/Cairo-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Cairo-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Cairo-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Cairo-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/Cairo-ExtraBold.ttf
           weight: 800
