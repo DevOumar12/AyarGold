@@ -453,6 +453,22 @@ class _PurchaseSessionDetailScreenState
     setState(() => _exporting = true);
     try {
       final unit = ref.read(currencyUnitProvider);
+      var profile = ref.read(merchantProfileProvider);
+      if (profile.shopName.isEmpty && profile.ownerName.isEmpty) {
+        final userKey = ref.read(activeUserKeyProvider);
+        final storage = ref.read(secureStorageProvider);
+        final fields = await storage.readProfileFields(userKey);
+        final avatarPath = await storage.readAvatarPath(userKey);
+        profile = MerchantProfileState(
+          ownerName: fields['owner_name'] ?? '',
+          shopName: fields['shop_name'] ?? '',
+          phone: fields['phone'] ?? '',
+          companyEmail: fields['company_email'] ?? '',
+          address: fields['address'] ?? '',
+          avatarPath: avatarPath,
+        );
+      }
+
       const pdf = PdfService();
       final file = await pdf.generateBatchReport(
         batch: widget.session,
@@ -461,6 +477,14 @@ class _PurchaseSessionDetailScreenState
         weightedKarat: weightedKarat,
         totalCostMru: totalCostMru,
         unit: unit,
+        shopName: profile.shopName.trim().isNotEmpty
+            ? profile.shopName.trim()
+            : 'محل عيار الذهب',
+        ownerName: profile.ownerName,
+        shopPhone: profile.phone,
+        shopAddress: profile.address,
+        shopEmail: profile.companyEmail,
+        logoPath: profile.avatarPath,
       );
       await pdf.sharePdf(file, subject: 'تقرير ${widget.session.name}');
     } finally {
