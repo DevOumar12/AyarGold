@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
     // Fetch the most recent active (unconsumed) OTP for this recipient + purpose
     const { data: otpRecord, error: fetchError } = await supabaseAdmin
       .from("otp_verifications")
-      .select("id, code_hash, attempts, max_attempts, expires_at, consumed_at")
+      .select("id, user_id, code_hash, attempts, max_attempts, expires_at, consumed_at")
       .eq("recipient", recipient)
       .eq("purpose", purpose)
       .is("consumed_at", null)
@@ -104,7 +104,41 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Failed to finalize OTP verification" }, 500);
     }
 
-    return jsonResponse({ ok: true, verified: true });
+    // Confirm user's email in Supabase Auth immediately after SIGNUP OTP verification
+    let emailConfirmed = false;
+    if (purpose === "SIGNUP") {
+      let targetUserId: string | null = otpRecord.user_id ?? null;
+
+      if (!targetUserId) {
+        const { data: usersPage } = await supabaseAdmin.auth.admin.listUsers({
+          page: 1,
+          perPage: 1000,
+        });
+        const matched = usersPage?.users?.find(
+          (u) => u.email?.trim().toLowerCase() === recipient,
+        );
+        targetUserId = matched?.id ?? null;
+      }
+
+      if (targetUserId) {
+        const { error: confirmError } =
+          await supabaseAdmin.auth.admin.updateUserById(targetUserId, {
+            email_confirm: true,
+          });
+        if (confirmError) {
+          return jsonResponse(
+            {
+              error: "تم التحقق من الرمز لكن تعذّر تفعيل الحساب تلقائياً.",
+              detail: confirmError.message,
+            },
+            500,
+          );
+        }
+        emailConfirmed = true;
+      }
+    }
+
+    return jsonResponse({ ok: true, verified: true, email_confirmed: emailConfirmed });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return jsonResponse({ error: "Verification error", detail: message }, 500);

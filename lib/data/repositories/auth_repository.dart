@@ -199,6 +199,9 @@ class AuthRepository {
     if (lower.contains('invalid login credentials')) {
       return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
     }
+    if (lower.contains('email not confirmed')) {
+      return 'لم يتم تأكيد البريد الإلكتروني بعد.';
+    }
     if (lower.contains('already registered') || lower.contains('already exists')) {
       return 'هذا البريد الإلكتروني مسجل مسبقاً.';
     }

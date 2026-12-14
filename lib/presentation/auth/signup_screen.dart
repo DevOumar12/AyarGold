@@ -103,6 +103,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             channel: OtpChannel.email,
             purpose: OtpPurpose.signup,
             initialSeconds: ttl,
+            userId: SupabaseConfig.isInitialized ? newUserKey : null,
+            autoSignInPassword: _passwordCtrl.text,
           ),
         ),
       );

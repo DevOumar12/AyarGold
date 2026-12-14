@@ -19,12 +19,16 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
     required this.channel,
     required this.purpose,
     this.initialSeconds = 180,
+    this.userId,
+    this.autoSignInPassword,
   });
 
   final String recipient;
   final OtpChannel channel;
   final OtpPurpose purpose;
   final int initialSeconds;
+  final String? userId;
+  final String? autoSignInPassword;
 
   @override
   ConsumerState<OtpVerificationScreen> createState() =>
@@ -153,17 +157,28 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       if (!mounted) return;
       if (verified) {
         if (widget.purpose == OtpPurpose.signup) {
-          await ref
-              .read(secureStorageProvider)
-              .saveSessionToken('local_session');
-          if (!SupabaseConfig.isInitialized) {
+          if (SupabaseConfig.isInitialized) {
+            final repo = ref.read(authRepositoryProvider);
+            if (repo.currentUser == null &&
+                widget.autoSignInPassword != null &&
+                widget.autoSignInPassword!.isNotEmpty) {
+              await repo.signIn(
+                email: widget.recipient,
+                password: widget.autoSignInPassword!,
+              );
+            }
+          } else {
+            await ref
+                .read(secureStorageProvider)
+                .saveSessionToken('local_session');
             ref.read(localActiveEmailProvider.notifier).state =
                 widget.recipient.trim().toLowerCase();
+            ref.read(localAuthenticatedProvider.notifier).state = true;
           }
           ref.invalidate(activeUserKeyProvider);
           ref.invalidate(appDatabaseProvider);
           ref.invalidate(syncServiceProvider);
-          ref.read(localAuthenticatedProvider.notifier).state = true;
+          ref.invalidate(mySubscriptionProvider);
         }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -171,7 +186,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
             content: Text(
               widget.purpose == OtpPurpose.resetPassword
                   ? 'تم التحقق بنجاح، يمكنك الآن تسجيل الدخول.'
-                  : 'تم تأكيد الحساب بنجاح.',
+                  : 'تم تأكيد الحساب وتسجيل الدخول بنجاح.',
             ),
           ),
         );
@@ -200,6 +215,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
               recipient: widget.recipient,
               channel: widget.channel,
               purpose: widget.purpose,
+              userId: widget.userId,
             );
       }
       if (!mounted) return;
