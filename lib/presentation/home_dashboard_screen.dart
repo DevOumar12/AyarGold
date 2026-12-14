@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../data/database.dart';
 import 'account_profile_screen.dart';
 import 'daily_gold_price_screen.dart';
+import 'investors_screen.dart';
 import 'purchases_sessions_screen.dart';
 import 'sales_screen.dart';
 import 'transaction_detail_screen.dart';
@@ -478,10 +479,26 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                         Expanded(
                           child: AppDashedCard(
                             icon: Icons.sell_outlined,
-                            label: 'المبيعات\nوالأرباح',
+                            label: 'المبيعات والأرباح',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const SalesScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppDashedCard(
+                            icon: Icons.handshake_outlined,
+                            label: 'المستثمرين',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const InvestorsScreen(),
                               ),
                             ),
                           ),
@@ -491,7 +508,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                           child: AppDashedCard(
                             icon: Icons.show_chart_rounded,
                             label:
-                                'سعر اليوم\n${_numFmt.format(base22Disp.toDouble() * (24 / 22))}',
+                                'سعر اليوم • ${_numFmt.format(base22Disp.toDouble() * (24 / 22))}',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const DailyGoldPriceScreen(),

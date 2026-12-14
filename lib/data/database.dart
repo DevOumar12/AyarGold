@@ -66,7 +66,42 @@ class PaymentSplits extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Customers, GoldBatches, Transactions, PaymentSplits])
+class Investors extends Table {
+  TextColumn get id => text()();
+  TextColumn get fullName => text()();
+  TextColumn get phone => text().nullable()();
+  /// موجب = له لدى المحل (أرسل لك مبلغاً) | سالب = عليه للمحل (أخذ أكثر مما أرسل)
+  TextColumn get balanceMru =>
+      text().map(const DecimalConverter()).withDefault(const Constant('0'))();
+  DateTimeColumn get updatedAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class InvestorEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get investorId => text().references(Investors, #id)();
+  /// RECEIVED (أرسل لك) | PAID_CASH (أرسلت له دفعة) | PAID_GOLD (أخذ ذهباً من المخزون)
+  TextColumn get type => text()();
+  TextColumn get amountMru => text().map(const DecimalConverter())();
+  TextColumn get paymentMethod => text()(); // CASH|BANKILY|MASRVI|SEDAD|CLICK|GOLD
+  TextColumn get goldWeightGrams =>
+      text().map(const DecimalConverter()).nullable()();
+  TextColumn get goldKarat => text().map(const DecimalConverter()).nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [
+  Customers,
+  GoldBatches,
+  Transactions,
+  PaymentSplits,
+  Investors,
+  InvestorEntries,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e, {this.userScope = 'default'});
 
@@ -74,7 +109,18 @@ class AppDatabase extends _$AppDatabase {
   final String userScope;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(investors);
+            await m.createTable(investorEntries);
+          }
+        },
+      );
 
   /// حفظ عملية شراء + تقسيم الدفع + تحديث رصيد العميل في معاملة ACID واحدة.
   Future<void> savePurchase({
@@ -347,6 +393,202 @@ class AppDatabase extends _$AppDatabase {
         const TransactionsCompanion(customerId: Value(null)),
       );
       await (delete(customers)..where((t) => t.id.equals(id))).go();
+    });
+  }
+
+  // ==================== إدارة المستثمرين ====================
+
+  /// متابعة قائمة المستثمرين مرتبة بالأحدث تحديثاً.
+  Stream<List<Investor>> watchInvestors() => (select(investors)
+        ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+      .watch();
+
+  /// متابعة مستثمر محدد لحظياً.
+  Stream<Investor?> watchInvestor(String id) =>
+      (select(investors)..where((t) => t.id.equals(id))).watchSingleOrNull();
+
+  /// متابعة حركات مستثمر محدد من الأحدث للأقدم.
+  Stream<List<InvestorEntry>> watchInvestorEntries(String investorId) =>
+      (select(investorEntries)
+            ..where((t) => t.investorId.equals(investorId))
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .watch();
+
+  /// إضافة مستثمر جديد (مع إمكانية تسجيل مبلغ مبدئي أرسله المستثمر).
+  Future<void> addInvestor({
+    required String id,
+    required String fullName,
+    String? phone,
+    Decimal? initialAmountMru,
+    String? initialEntryId,
+    String initialMethod = 'CASH',
+  }) {
+    final initAmt = initialAmountMru ?? Decimal.zero;
+    final now = DateTime.now();
+    return transaction(() async {
+      await into(investors).insert(
+        InvestorsCompanion.insert(
+          id: id,
+          fullName: fullName,
+          phone: Value(phone),
+          balanceMru: Value(initAmt),
+          updatedAt: now,
+        ),
+      );
+      if (initAmt > Decimal.zero && initialEntryId != null) {
+        await into(investorEntries).insert(
+          InvestorEntriesCompanion.insert(
+            id: initialEntryId,
+            investorId: id,
+            type: 'RECEIVED',
+            amountMru: initAmt,
+            paymentMethod: initialMethod,
+            note: const Value('مبلغ استثمار مبدئي'),
+            createdAt: now,
+          ),
+        );
+      }
+    });
+  }
+
+  /// تحديث بيانات مستثمر (الاسم والهاتف).
+  Future<void> updateInvestor({
+    required String id,
+    required String fullName,
+    String? phone,
+  }) {
+    return (update(investors)..where((t) => t.id.equals(id))).write(
+      InvestorsCompanion(
+        fullName: Value(fullName),
+        phone: Value(phone),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// حذف مستثمر مع سجل حركاته.
+  Future<void> deleteInvestor(String id) {
+    return transaction(() async {
+      await (delete(investorEntries)..where((t) => t.investorId.equals(id)))
+          .go();
+      await (delete(investors)..where((t) => t.id.equals(id))).go();
+    });
+  }
+
+  /// تسجيل حركة مالية لمستثمر:
+  /// - RECEIVED: استلام مبلغ من المستثمر (يزيد رصيده "له" +)
+  /// - PAID_CASH: إرسال دفعة للمستثمر (ينقص رصيده "له" -، وإذا تجاوز يصبح "عليه")
+  Future<void> recordInvestorCashMovement({
+    required String entryId,
+    required String investorId,
+    required String type,
+    required Decimal amountMru,
+    required String paymentMethod,
+    String? note,
+  }) {
+    final now = DateTime.now();
+    return transaction(() async {
+      final inv = await (select(investors)
+            ..where((t) => t.id.equals(investorId)))
+          .getSingle();
+      final nextBalance = type == 'RECEIVED'
+          ? inv.balanceMru + amountMru
+          : inv.balanceMru - amountMru;
+
+      await into(investorEntries).insert(
+        InvestorEntriesCompanion.insert(
+          id: entryId,
+          investorId: investorId,
+          type: type,
+          amountMru: amountMru,
+          paymentMethod: paymentMethod,
+          note: Value(note),
+          createdAt: now,
+        ),
+      );
+      await (update(investors)..where((t) => t.id.equals(investorId))).write(
+        InvestorsCompanion(
+          balanceMru: Value(nextBalance),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  /// تسليم ذهب من المخزون المتاح للمستثمر وخصم قيمته من رصيده في معاملة ACID واحدة.
+  Future<void> recordInvestorGoldSettlement({
+    required String entryId,
+    required String investorId,
+    required List<String> buyTransactionIds,
+    required String sellTransactionId,
+    required String batchId,
+    required Decimal totalWeightGrams,
+    required Decimal weightedKarat,
+    required Decimal base22Mru,
+    required Decimal valueMru,
+    required Decimal totalCostMru,
+    required String splitId,
+    String? note,
+  }) {
+    final now = DateTime.now();
+    return transaction(() async {
+      // 1. خصم القطع الذهبية المختارة من المخزون المتاح (تمييزها كـ SOLD)
+      for (final id in buyTransactionIds) {
+        await (update(transactions)..where((t) => t.id.equals(id))).write(
+          const TransactionsCompanion(type: Value('SOLD')),
+        );
+      }
+
+      // 2. تسجيل عملية إخراج/بيع الذهب من المخزون
+      await into(transactions).insert(
+        TransactionsCompanion.insert(
+          id: sellTransactionId,
+          batchId: batchId,
+          type: 'SELL',
+          weightGrams: totalWeightGrams,
+          measuredKarat: weightedKarat,
+          base22Mru: base22Mru,
+          totalMru: valueMru,
+          syncStatus: const Value('PENDING'),
+          createdAt: now,
+        ),
+      );
+
+      await into(paymentSplits).insert(
+        PaymentSplitsCompanion.insert(
+          id: splitId,
+          transactionId: sellTransactionId,
+          method: 'INVESTOR_GOLD',
+          amountMru: valueMru,
+          receiptPath: Value('COST:${totalCostMru.toString()}'),
+        ),
+      );
+
+      // 3. تسجيل حركة تسليم الذهب في حساب المستثمر وتحديث رصيده
+      final inv = await (select(investors)
+            ..where((t) => t.id.equals(investorId)))
+          .getSingle();
+
+      await into(investorEntries).insert(
+        InvestorEntriesCompanion.insert(
+          id: entryId,
+          investorId: investorId,
+          type: 'PAID_GOLD',
+          amountMru: valueMru,
+          paymentMethod: 'GOLD',
+          goldWeightGrams: Value(totalWeightGrams),
+          goldKarat: Value(weightedKarat),
+          note: Value(note),
+          createdAt: now,
+        ),
+      );
+
+      await (update(investors)..where((t) => t.id.equals(investorId))).write(
+        InvestorsCompanion(
+          balanceMru: Value(inv.balanceMru - valueMru),
+          updatedAt: Value(now),
+        ),
+      );
     });
   }
 }

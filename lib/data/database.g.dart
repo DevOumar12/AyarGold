@@ -1508,6 +1508,810 @@ class PaymentSplitsCompanion extends UpdateCompanion<PaymentSplit> {
   }
 }
 
+class $InvestorsTable extends Investors
+    with TableInfo<$InvestorsTable, Investor> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InvestorsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _fullNameMeta =
+      const VerificationMeta('fullName');
+  @override
+  late final GeneratedColumn<String> fullName = GeneratedColumn<String>(
+      'full_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+      'phone', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> balanceMru =
+      GeneratedColumn<String>('balance_mru', aliasedName, false,
+              type: DriftSqlType.string,
+              requiredDuringInsert: false,
+              defaultValue: const Constant('0'))
+          .withConverter<Decimal>($InvestorsTable.$converterbalanceMru);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, fullName, phone, balanceMru, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'investors';
+  @override
+  VerificationContext validateIntegrity(Insertable<Investor> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('full_name')) {
+      context.handle(_fullNameMeta,
+          fullName.isAcceptableOrUnknown(data['full_name']!, _fullNameMeta));
+    } else if (isInserting) {
+      context.missing(_fullNameMeta);
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+          _phoneMeta, phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Investor map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Investor(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      fullName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}full_name'])!,
+      phone: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}phone']),
+      balanceMru: $InvestorsTable.$converterbalanceMru.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}balance_mru'])!),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $InvestorsTable createAlias(String alias) {
+    return $InvestorsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converterbalanceMru =
+      const DecimalConverter();
+}
+
+class Investor extends DataClass implements Insertable<Investor> {
+  final String id;
+  final String fullName;
+  final String? phone;
+
+  /// موجب = له لدى المحل (أرسل لك مبلغاً) | سالب = عليه للمحل (أخذ أكثر مما أرسل)
+  final Decimal balanceMru;
+  final DateTime updatedAt;
+  const Investor(
+      {required this.id,
+      required this.fullName,
+      this.phone,
+      required this.balanceMru,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['full_name'] = Variable<String>(fullName);
+    if (!nullToAbsent || phone != null) {
+      map['phone'] = Variable<String>(phone);
+    }
+    {
+      map['balance_mru'] = Variable<String>(
+          $InvestorsTable.$converterbalanceMru.toSql(balanceMru));
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  InvestorsCompanion toCompanion(bool nullToAbsent) {
+    return InvestorsCompanion(
+      id: Value(id),
+      fullName: Value(fullName),
+      phone:
+          phone == null && nullToAbsent ? const Value.absent() : Value(phone),
+      balanceMru: Value(balanceMru),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory Investor.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Investor(
+      id: serializer.fromJson<String>(json['id']),
+      fullName: serializer.fromJson<String>(json['fullName']),
+      phone: serializer.fromJson<String?>(json['phone']),
+      balanceMru: serializer.fromJson<Decimal>(json['balanceMru']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'fullName': serializer.toJson<String>(fullName),
+      'phone': serializer.toJson<String?>(phone),
+      'balanceMru': serializer.toJson<Decimal>(balanceMru),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  Investor copyWith(
+          {String? id,
+          String? fullName,
+          Value<String?> phone = const Value.absent(),
+          Decimal? balanceMru,
+          DateTime? updatedAt}) =>
+      Investor(
+        id: id ?? this.id,
+        fullName: fullName ?? this.fullName,
+        phone: phone.present ? phone.value : this.phone,
+        balanceMru: balanceMru ?? this.balanceMru,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  Investor copyWithCompanion(InvestorsCompanion data) {
+    return Investor(
+      id: data.id.present ? data.id.value : this.id,
+      fullName: data.fullName.present ? data.fullName.value : this.fullName,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      balanceMru:
+          data.balanceMru.present ? data.balanceMru.value : this.balanceMru,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Investor(')
+          ..write('id: $id, ')
+          ..write('fullName: $fullName, ')
+          ..write('phone: $phone, ')
+          ..write('balanceMru: $balanceMru, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, fullName, phone, balanceMru, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Investor &&
+          other.id == this.id &&
+          other.fullName == this.fullName &&
+          other.phone == this.phone &&
+          other.balanceMru == this.balanceMru &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InvestorsCompanion extends UpdateCompanion<Investor> {
+  final Value<String> id;
+  final Value<String> fullName;
+  final Value<String?> phone;
+  final Value<Decimal> balanceMru;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const InvestorsCompanion({
+    this.id = const Value.absent(),
+    this.fullName = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.balanceMru = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InvestorsCompanion.insert({
+    required String id,
+    required String fullName,
+    this.phone = const Value.absent(),
+    this.balanceMru = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        fullName = Value(fullName),
+        updatedAt = Value(updatedAt);
+  static Insertable<Investor> custom({
+    Expression<String>? id,
+    Expression<String>? fullName,
+    Expression<String>? phone,
+    Expression<String>? balanceMru,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (fullName != null) 'full_name': fullName,
+      if (phone != null) 'phone': phone,
+      if (balanceMru != null) 'balance_mru': balanceMru,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InvestorsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? fullName,
+      Value<String?>? phone,
+      Value<Decimal>? balanceMru,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return InvestorsCompanion(
+      id: id ?? this.id,
+      fullName: fullName ?? this.fullName,
+      phone: phone ?? this.phone,
+      balanceMru: balanceMru ?? this.balanceMru,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (fullName.present) {
+      map['full_name'] = Variable<String>(fullName.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (balanceMru.present) {
+      map['balance_mru'] = Variable<String>(
+          $InvestorsTable.$converterbalanceMru.toSql(balanceMru.value));
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestorsCompanion(')
+          ..write('id: $id, ')
+          ..write('fullName: $fullName, ')
+          ..write('phone: $phone, ')
+          ..write('balanceMru: $balanceMru, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InvestorEntriesTable extends InvestorEntries
+    with TableInfo<$InvestorEntriesTable, InvestorEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InvestorEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _investorIdMeta =
+      const VerificationMeta('investorId');
+  @override
+  late final GeneratedColumn<String> investorId = GeneratedColumn<String>(
+      'investor_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES investors (id)'));
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> amountMru =
+      GeneratedColumn<String>('amount_mru', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($InvestorEntriesTable.$converteramountMru);
+  static const VerificationMeta _paymentMethodMeta =
+      const VerificationMeta('paymentMethod');
+  @override
+  late final GeneratedColumn<String> paymentMethod = GeneratedColumn<String>(
+      'payment_method', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String>
+      goldWeightGrams = GeneratedColumn<String>(
+              'gold_weight_grams', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<Decimal?>(
+              $InvestorEntriesTable.$convertergoldWeightGramsn);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> goldKarat =
+      GeneratedColumn<String>('gold_karat', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<Decimal?>($InvestorEntriesTable.$convertergoldKaratn);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        investorId,
+        type,
+        amountMru,
+        paymentMethod,
+        goldWeightGrams,
+        goldKarat,
+        note,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'investor_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<InvestorEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('investor_id')) {
+      context.handle(
+          _investorIdMeta,
+          investorId.isAcceptableOrUnknown(
+              data['investor_id']!, _investorIdMeta));
+    } else if (isInserting) {
+      context.missing(_investorIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('payment_method')) {
+      context.handle(
+          _paymentMethodMeta,
+          paymentMethod.isAcceptableOrUnknown(
+              data['payment_method']!, _paymentMethodMeta));
+    } else if (isInserting) {
+      context.missing(_paymentMethodMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  InvestorEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InvestorEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      investorId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}investor_id'])!,
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      amountMru: $InvestorEntriesTable.$converteramountMru.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}amount_mru'])!),
+      paymentMethod: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payment_method'])!,
+      goldWeightGrams: $InvestorEntriesTable.$convertergoldWeightGramsn.fromSql(
+          attachedDatabase.typeMapping.read(DriftSqlType.string,
+              data['${effectivePrefix}gold_weight_grams'])),
+      goldKarat: $InvestorEntriesTable.$convertergoldKaratn.fromSql(
+          attachedDatabase.typeMapping
+              .read(DriftSqlType.string, data['${effectivePrefix}gold_karat'])),
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $InvestorEntriesTable createAlias(String alias) {
+    return $InvestorEntriesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converteramountMru =
+      const DecimalConverter();
+  static TypeConverter<Decimal, String> $convertergoldWeightGrams =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $convertergoldWeightGramsn =
+      NullAwareTypeConverter.wrap($convertergoldWeightGrams);
+  static TypeConverter<Decimal, String> $convertergoldKarat =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $convertergoldKaratn =
+      NullAwareTypeConverter.wrap($convertergoldKarat);
+}
+
+class InvestorEntry extends DataClass implements Insertable<InvestorEntry> {
+  final String id;
+  final String investorId;
+
+  /// RECEIVED (أرسل لك) | PAID_CASH (أرسلت له دفعة) | PAID_GOLD (أخذ ذهباً من المخزون)
+  final String type;
+  final Decimal amountMru;
+  final String paymentMethod;
+  final Decimal? goldWeightGrams;
+  final Decimal? goldKarat;
+  final String? note;
+  final DateTime createdAt;
+  const InvestorEntry(
+      {required this.id,
+      required this.investorId,
+      required this.type,
+      required this.amountMru,
+      required this.paymentMethod,
+      this.goldWeightGrams,
+      this.goldKarat,
+      this.note,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['investor_id'] = Variable<String>(investorId);
+    map['type'] = Variable<String>(type);
+    {
+      map['amount_mru'] = Variable<String>(
+          $InvestorEntriesTable.$converteramountMru.toSql(amountMru));
+    }
+    map['payment_method'] = Variable<String>(paymentMethod);
+    if (!nullToAbsent || goldWeightGrams != null) {
+      map['gold_weight_grams'] = Variable<String>($InvestorEntriesTable
+          .$convertergoldWeightGramsn
+          .toSql(goldWeightGrams));
+    }
+    if (!nullToAbsent || goldKarat != null) {
+      map['gold_karat'] = Variable<String>(
+          $InvestorEntriesTable.$convertergoldKaratn.toSql(goldKarat));
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  InvestorEntriesCompanion toCompanion(bool nullToAbsent) {
+    return InvestorEntriesCompanion(
+      id: Value(id),
+      investorId: Value(investorId),
+      type: Value(type),
+      amountMru: Value(amountMru),
+      paymentMethod: Value(paymentMethod),
+      goldWeightGrams: goldWeightGrams == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goldWeightGrams),
+      goldKarat: goldKarat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goldKarat),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory InvestorEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InvestorEntry(
+      id: serializer.fromJson<String>(json['id']),
+      investorId: serializer.fromJson<String>(json['investorId']),
+      type: serializer.fromJson<String>(json['type']),
+      amountMru: serializer.fromJson<Decimal>(json['amountMru']),
+      paymentMethod: serializer.fromJson<String>(json['paymentMethod']),
+      goldWeightGrams: serializer.fromJson<Decimal?>(json['goldWeightGrams']),
+      goldKarat: serializer.fromJson<Decimal?>(json['goldKarat']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'investorId': serializer.toJson<String>(investorId),
+      'type': serializer.toJson<String>(type),
+      'amountMru': serializer.toJson<Decimal>(amountMru),
+      'paymentMethod': serializer.toJson<String>(paymentMethod),
+      'goldWeightGrams': serializer.toJson<Decimal?>(goldWeightGrams),
+      'goldKarat': serializer.toJson<Decimal?>(goldKarat),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  InvestorEntry copyWith(
+          {String? id,
+          String? investorId,
+          String? type,
+          Decimal? amountMru,
+          String? paymentMethod,
+          Value<Decimal?> goldWeightGrams = const Value.absent(),
+          Value<Decimal?> goldKarat = const Value.absent(),
+          Value<String?> note = const Value.absent(),
+          DateTime? createdAt}) =>
+      InvestorEntry(
+        id: id ?? this.id,
+        investorId: investorId ?? this.investorId,
+        type: type ?? this.type,
+        amountMru: amountMru ?? this.amountMru,
+        paymentMethod: paymentMethod ?? this.paymentMethod,
+        goldWeightGrams: goldWeightGrams.present
+            ? goldWeightGrams.value
+            : this.goldWeightGrams,
+        goldKarat: goldKarat.present ? goldKarat.value : this.goldKarat,
+        note: note.present ? note.value : this.note,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  InvestorEntry copyWithCompanion(InvestorEntriesCompanion data) {
+    return InvestorEntry(
+      id: data.id.present ? data.id.value : this.id,
+      investorId:
+          data.investorId.present ? data.investorId.value : this.investorId,
+      type: data.type.present ? data.type.value : this.type,
+      amountMru: data.amountMru.present ? data.amountMru.value : this.amountMru,
+      paymentMethod: data.paymentMethod.present
+          ? data.paymentMethod.value
+          : this.paymentMethod,
+      goldWeightGrams: data.goldWeightGrams.present
+          ? data.goldWeightGrams.value
+          : this.goldWeightGrams,
+      goldKarat: data.goldKarat.present ? data.goldKarat.value : this.goldKarat,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestorEntry(')
+          ..write('id: $id, ')
+          ..write('investorId: $investorId, ')
+          ..write('type: $type, ')
+          ..write('amountMru: $amountMru, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('goldWeightGrams: $goldWeightGrams, ')
+          ..write('goldKarat: $goldKarat, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, investorId, type, amountMru,
+      paymentMethod, goldWeightGrams, goldKarat, note, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InvestorEntry &&
+          other.id == this.id &&
+          other.investorId == this.investorId &&
+          other.type == this.type &&
+          other.amountMru == this.amountMru &&
+          other.paymentMethod == this.paymentMethod &&
+          other.goldWeightGrams == this.goldWeightGrams &&
+          other.goldKarat == this.goldKarat &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt);
+}
+
+class InvestorEntriesCompanion extends UpdateCompanion<InvestorEntry> {
+  final Value<String> id;
+  final Value<String> investorId;
+  final Value<String> type;
+  final Value<Decimal> amountMru;
+  final Value<String> paymentMethod;
+  final Value<Decimal?> goldWeightGrams;
+  final Value<Decimal?> goldKarat;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const InvestorEntriesCompanion({
+    this.id = const Value.absent(),
+    this.investorId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amountMru = const Value.absent(),
+    this.paymentMethod = const Value.absent(),
+    this.goldWeightGrams = const Value.absent(),
+    this.goldKarat = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InvestorEntriesCompanion.insert({
+    required String id,
+    required String investorId,
+    required String type,
+    required Decimal amountMru,
+    required String paymentMethod,
+    this.goldWeightGrams = const Value.absent(),
+    this.goldKarat = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        investorId = Value(investorId),
+        type = Value(type),
+        amountMru = Value(amountMru),
+        paymentMethod = Value(paymentMethod),
+        createdAt = Value(createdAt);
+  static Insertable<InvestorEntry> custom({
+    Expression<String>? id,
+    Expression<String>? investorId,
+    Expression<String>? type,
+    Expression<String>? amountMru,
+    Expression<String>? paymentMethod,
+    Expression<String>? goldWeightGrams,
+    Expression<String>? goldKarat,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (investorId != null) 'investor_id': investorId,
+      if (type != null) 'type': type,
+      if (amountMru != null) 'amount_mru': amountMru,
+      if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (goldWeightGrams != null) 'gold_weight_grams': goldWeightGrams,
+      if (goldKarat != null) 'gold_karat': goldKarat,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InvestorEntriesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? investorId,
+      Value<String>? type,
+      Value<Decimal>? amountMru,
+      Value<String>? paymentMethod,
+      Value<Decimal?>? goldWeightGrams,
+      Value<Decimal?>? goldKarat,
+      Value<String?>? note,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return InvestorEntriesCompanion(
+      id: id ?? this.id,
+      investorId: investorId ?? this.investorId,
+      type: type ?? this.type,
+      amountMru: amountMru ?? this.amountMru,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      goldWeightGrams: goldWeightGrams ?? this.goldWeightGrams,
+      goldKarat: goldKarat ?? this.goldKarat,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (investorId.present) {
+      map['investor_id'] = Variable<String>(investorId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (amountMru.present) {
+      map['amount_mru'] = Variable<String>(
+          $InvestorEntriesTable.$converteramountMru.toSql(amountMru.value));
+    }
+    if (paymentMethod.present) {
+      map['payment_method'] = Variable<String>(paymentMethod.value);
+    }
+    if (goldWeightGrams.present) {
+      map['gold_weight_grams'] = Variable<String>($InvestorEntriesTable
+          .$convertergoldWeightGramsn
+          .toSql(goldWeightGrams.value));
+    }
+    if (goldKarat.present) {
+      map['gold_karat'] = Variable<String>(
+          $InvestorEntriesTable.$convertergoldKaratn.toSql(goldKarat.value));
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestorEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('investorId: $investorId, ')
+          ..write('type: $type, ')
+          ..write('amountMru: $amountMru, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('goldWeightGrams: $goldWeightGrams, ')
+          ..write('goldKarat: $goldKarat, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1515,12 +2319,21 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $GoldBatchesTable goldBatches = $GoldBatchesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $PaymentSplitsTable paymentSplits = $PaymentSplitsTable(this);
+  late final $InvestorsTable investors = $InvestorsTable(this);
+  late final $InvestorEntriesTable investorEntries =
+      $InvestorEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [customers, goldBatches, transactions, paymentSplits];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        customers,
+        goldBatches,
+        transactions,
+        paymentSplits,
+        investors,
+        investorEntries
+      ];
 }
 
 typedef $$CustomersTableCreateCompanionBuilder = CustomersCompanion Function({
@@ -2852,6 +3665,613 @@ typedef $$PaymentSplitsTableProcessedTableManager = ProcessedTableManager<
     (PaymentSplit, $$PaymentSplitsTableReferences),
     PaymentSplit,
     PrefetchHooks Function({bool transactionId})>;
+typedef $$InvestorsTableCreateCompanionBuilder = InvestorsCompanion Function({
+  required String id,
+  required String fullName,
+  Value<String?> phone,
+  Value<Decimal> balanceMru,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$InvestorsTableUpdateCompanionBuilder = InvestorsCompanion Function({
+  Value<String> id,
+  Value<String> fullName,
+  Value<String?> phone,
+  Value<Decimal> balanceMru,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+final class $$InvestorsTableReferences
+    extends BaseReferences<_$AppDatabase, $InvestorsTable, Investor> {
+  $$InvestorsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$InvestorEntriesTable, List<InvestorEntry>>
+      _investorEntriesRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.investorEntries,
+              aliasName: 'investors__id__investor_entries__investor_id');
+
+  $$InvestorEntriesTableProcessedTableManager get investorEntriesRefs {
+    final manager = $$InvestorEntriesTableTableManager(
+            $_db, $_db.investorEntries)
+        .filter((f) => f.investorId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_investorEntriesRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$InvestorsTableFilterComposer
+    extends Composer<_$AppDatabase, $InvestorsTable> {
+  $$InvestorsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fullName => $composableBuilder(
+      column: $table.fullName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get phone => $composableBuilder(
+      column: $table.phone, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get balanceMru =>
+      $composableBuilder(
+          column: $table.balanceMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> investorEntriesRefs(
+      Expression<bool> Function($$InvestorEntriesTableFilterComposer f) f) {
+    final $$InvestorEntriesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.investorEntries,
+        getReferencedColumn: (t) => t.investorId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$InvestorEntriesTableFilterComposer(
+              $db: $db,
+              $table: $db.investorEntries,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$InvestorsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InvestorsTable> {
+  $$InvestorsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fullName => $composableBuilder(
+      column: $table.fullName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+      column: $table.phone, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get balanceMru => $composableBuilder(
+      column: $table.balanceMru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$InvestorsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InvestorsTable> {
+  $$InvestorsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fullName =>
+      $composableBuilder(column: $table.fullName, builder: (column) => column);
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get balanceMru =>
+      $composableBuilder(
+          column: $table.balanceMru, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  Expression<T> investorEntriesRefs<T extends Object>(
+      Expression<T> Function($$InvestorEntriesTableAnnotationComposer a) f) {
+    final $$InvestorEntriesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.investorEntries,
+        getReferencedColumn: (t) => t.investorId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$InvestorEntriesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.investorEntries,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$InvestorsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $InvestorsTable,
+    Investor,
+    $$InvestorsTableFilterComposer,
+    $$InvestorsTableOrderingComposer,
+    $$InvestorsTableAnnotationComposer,
+    $$InvestorsTableCreateCompanionBuilder,
+    $$InvestorsTableUpdateCompanionBuilder,
+    (Investor, $$InvestorsTableReferences),
+    Investor,
+    PrefetchHooks Function({bool investorEntriesRefs})> {
+  $$InvestorsTableTableManager(_$AppDatabase db, $InvestorsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InvestorsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InvestorsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InvestorsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> fullName = const Value.absent(),
+            Value<String?> phone = const Value.absent(),
+            Value<Decimal> balanceMru = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              InvestorsCompanion(
+            id: id,
+            fullName: fullName,
+            phone: phone,
+            balanceMru: balanceMru,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String fullName,
+            Value<String?> phone = const Value.absent(),
+            Value<Decimal> balanceMru = const Value.absent(),
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              InvestorsCompanion.insert(
+            id: id,
+            fullName: fullName,
+            phone: phone,
+            balanceMru: balanceMru,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$InvestorsTable, Investor>(table),
+                    $$InvestorsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({investorEntriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (investorEntriesRefs) db.investorEntries
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (investorEntriesRefs)
+                    await $_getPrefetchedDataByColumns<
+                            Investor,
+                            $InvestorsTable,
+                            InvestorEntry,
+                            $InvestorEntriesTable>(
+                        currentTable: table,
+                        referencedTable: $$InvestorsTableReferences
+                            ._investorEntriesRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$InvestorsTableReferences(db, table, p0)
+                                .investorEntriesRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'investor_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$InvestorsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $InvestorsTable,
+    Investor,
+    $$InvestorsTableFilterComposer,
+    $$InvestorsTableOrderingComposer,
+    $$InvestorsTableAnnotationComposer,
+    $$InvestorsTableCreateCompanionBuilder,
+    $$InvestorsTableUpdateCompanionBuilder,
+    (Investor, $$InvestorsTableReferences),
+    Investor,
+    PrefetchHooks Function({bool investorEntriesRefs})>;
+typedef $$InvestorEntriesTableCreateCompanionBuilder = InvestorEntriesCompanion
+    Function({
+  required String id,
+  required String investorId,
+  required String type,
+  required Decimal amountMru,
+  required String paymentMethod,
+  Value<Decimal?> goldWeightGrams,
+  Value<Decimal?> goldKarat,
+  Value<String?> note,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$InvestorEntriesTableUpdateCompanionBuilder = InvestorEntriesCompanion
+    Function({
+  Value<String> id,
+  Value<String> investorId,
+  Value<String> type,
+  Value<Decimal> amountMru,
+  Value<String> paymentMethod,
+  Value<Decimal?> goldWeightGrams,
+  Value<Decimal?> goldKarat,
+  Value<String?> note,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+final class $$InvestorEntriesTableReferences extends BaseReferences<
+    _$AppDatabase, $InvestorEntriesTable, InvestorEntry> {
+  $$InvestorEntriesTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $InvestorsTable _investorIdTable(_$AppDatabase db) =>
+      db.investors.createAlias('investor_entries__investor_id__investors__id');
+
+  $$InvestorsTableProcessedTableManager get investorId {
+    final $_column = $_itemColumn<String>('investor_id')!;
+
+    final manager = $$InvestorsTableTableManager($_db, $_db.investors)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_investorIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$InvestorEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $InvestorEntriesTable> {
+  $$InvestorEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amountMru =>
+      $composableBuilder(
+          column: $table.amountMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String>
+      get goldWeightGrams => $composableBuilder(
+          column: $table.goldWeightGrams,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get goldKarat =>
+      $composableBuilder(
+          column: $table.goldKarat,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  $$InvestorsTableFilterComposer get investorId {
+    final $$InvestorsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.investorId,
+        referencedTable: $db.investors,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$InvestorsTableFilterComposer(
+              $db: $db,
+              $table: $db.investors,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$InvestorEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $InvestorEntriesTable> {
+  $$InvestorEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get amountMru => $composableBuilder(
+      column: $table.amountMru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get goldWeightGrams => $composableBuilder(
+      column: $table.goldWeightGrams,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get goldKarat => $composableBuilder(
+      column: $table.goldKarat, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  $$InvestorsTableOrderingComposer get investorId {
+    final $$InvestorsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.investorId,
+        referencedTable: $db.investors,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$InvestorsTableOrderingComposer(
+              $db: $db,
+              $table: $db.investors,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$InvestorEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InvestorEntriesTable> {
+  $$InvestorEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get amountMru =>
+      $composableBuilder(column: $table.amountMru, builder: (column) => column);
+
+  GeneratedColumn<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get goldWeightGrams =>
+      $composableBuilder(
+          column: $table.goldWeightGrams, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get goldKarat =>
+      $composableBuilder(column: $table.goldKarat, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$InvestorsTableAnnotationComposer get investorId {
+    final $$InvestorsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.investorId,
+        referencedTable: $db.investors,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$InvestorsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.investors,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$InvestorEntriesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $InvestorEntriesTable,
+    InvestorEntry,
+    $$InvestorEntriesTableFilterComposer,
+    $$InvestorEntriesTableOrderingComposer,
+    $$InvestorEntriesTableAnnotationComposer,
+    $$InvestorEntriesTableCreateCompanionBuilder,
+    $$InvestorEntriesTableUpdateCompanionBuilder,
+    (InvestorEntry, $$InvestorEntriesTableReferences),
+    InvestorEntry,
+    PrefetchHooks Function({bool investorId})> {
+  $$InvestorEntriesTableTableManager(
+      _$AppDatabase db, $InvestorEntriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InvestorEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InvestorEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InvestorEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> investorId = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<Decimal> amountMru = const Value.absent(),
+            Value<String> paymentMethod = const Value.absent(),
+            Value<Decimal?> goldWeightGrams = const Value.absent(),
+            Value<Decimal?> goldKarat = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              InvestorEntriesCompanion(
+            id: id,
+            investorId: investorId,
+            type: type,
+            amountMru: amountMru,
+            paymentMethod: paymentMethod,
+            goldWeightGrams: goldWeightGrams,
+            goldKarat: goldKarat,
+            note: note,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String investorId,
+            required String type,
+            required Decimal amountMru,
+            required String paymentMethod,
+            Value<Decimal?> goldWeightGrams = const Value.absent(),
+            Value<Decimal?> goldKarat = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              InvestorEntriesCompanion.insert(
+            id: id,
+            investorId: investorId,
+            type: type,
+            amountMru: amountMru,
+            paymentMethod: paymentMethod,
+            goldWeightGrams: goldWeightGrams,
+            goldKarat: goldKarat,
+            note: note,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$InvestorEntriesTable, InvestorEntry>(table),
+                    $$InvestorEntriesTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({investorId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (investorId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.investorId,
+                    referencedTable:
+                        $$InvestorEntriesTableReferences._investorIdTable(db),
+                    referencedColumn: $$InvestorEntriesTableReferences
+                        ._investorIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$InvestorEntriesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $InvestorEntriesTable,
+    InvestorEntry,
+    $$InvestorEntriesTableFilterComposer,
+    $$InvestorEntriesTableOrderingComposer,
+    $$InvestorEntriesTableAnnotationComposer,
+    $$InvestorEntriesTableCreateCompanionBuilder,
+    $$InvestorEntriesTableUpdateCompanionBuilder,
+    (InvestorEntry, $$InvestorEntriesTableReferences),
+    InvestorEntry,
+    PrefetchHooks Function({bool investorId})>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2864,4 +4284,8 @@ class $AppDatabaseManager {
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$PaymentSplitsTableTableManager get paymentSplits =>
       $$PaymentSplitsTableTableManager(_db, _db.paymentSplits);
+  $$InvestorsTableTableManager get investors =>
+      $$InvestorsTableTableManager(_db, _db.investors);
+  $$InvestorEntriesTableTableManager get investorEntries =>
+      $$InvestorEntriesTableTableManager(_db, _db.investorEntries);
 }
