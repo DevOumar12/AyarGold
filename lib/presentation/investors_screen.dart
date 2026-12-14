@@ -1332,7 +1332,7 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
-/// نافذة اختيار قطع ذهب من المخزون المتاح وتسليمها للمستثمر.
+/// نافذة تسليم سبيكة كاملة أو جزء منها (بالغرام) من المخزون المتاح للمستثمر.
 class _InvestorGoldFromStockSheet extends ConsumerStatefulWidget {
   const _InvestorGoldFromStockSheet({required this.investorId});
 
@@ -1348,7 +1348,9 @@ class _InvestorGoldFromStockSheetState
   static const _uuid = Uuid();
   static final _numFmt = NumberFormat('#,##0', 'en_US');
 
-  final Set<String> _selectedIds = <String>{};
+  String? _selectedBatchId;
+  bool _isFullBatch = true;
+  final _gramsCtrl = TextEditingController();
   final _valueCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   bool _manualValueEdited = false;
@@ -1356,42 +1358,56 @@ class _InvestorGoldFromStockSheetState
 
   @override
   void dispose() {
+    _gramsCtrl.dispose();
     _valueCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
 
-  void _syncSuggestedValue(
-    List<GoldTransaction> selectedTxs,
-    Decimal liveBase22Mru,
-    CurrencyUnit unit,
-  ) {
+  void _recomputeSuggestedValue({
+    required Decimal grams,
+    required Decimal karat,
+    required Decimal liveBase22Mru,
+    required CurrencyUnit unit,
+  }) {
     if (_manualValueEdited) return;
-    final totalWeight = selectedTxs.fold<Decimal>(
-      Decimal.zero,
-      (s, t) => s + t.weightGrams,
-    );
-    final weightedKarat = GoldCalculator.weightedAverageKarat(
-      selectedTxs.map((t) => (weight: t.weightGrams, karat: t.measuredKarat)),
-    );
-    final marketMru = totalWeight > Decimal.zero
+    final marketMru = grams > Decimal.zero && karat > Decimal.zero
         ? GoldCalculator.total(
-            weightGrams: totalWeight,
-            karat: weightedKarat,
+            weightGrams: grams,
+            karat: karat,
             base22Price: liveBase22Mru,
           )
         : Decimal.zero;
-    final disp =
-        CurrencyConverter.toDisplay(marketMru, unit).round(scale: 2);
+    final disp = CurrencyConverter.toDisplay(marketMru, unit).round(scale: 2);
     _valueCtrl.text = disp > Decimal.zero ? disp.toString() : '';
   }
 
-  Future<void> _confirm(
-    List<GoldTransaction> selectedTxs,
-    Decimal liveBase22Mru,
-    CurrencyUnit unit,
-  ) async {
-    if (selectedTxs.isEmpty) return;
+  Future<void> _confirm({
+    required GoldBatche batch,
+    required List<GoldTransaction> batchBuys,
+    required Decimal availableWeight,
+    required Decimal weightedKarat,
+    required Decimal totalBatchCostMru,
+    required Decimal liveBase22Mru,
+    required CurrencyUnit unit,
+  }) async {
+    final deliverGrams = _isFullBatch
+        ? availableWeight
+        : Decimal.tryParse(_gramsCtrl.text.trim().replaceAll(',', '.'));
+
+    if (deliverGrams == null ||
+        deliverGrams <= Decimal.zero ||
+        deliverGrams > availableWeight) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'يرجى إدخال وزن صحيح بين 0.01 و ${availableWeight.toStringAsFixed(2)} غ.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final rawVal = Decimal.tryParse(
       _valueCtrl.text.trim().replaceAll(',', '.'),
     );
@@ -1404,32 +1420,34 @@ class _InvestorGoldFromStockSheetState
 
     setState(() => _saving = true);
     try {
-      final totalWeight = selectedTxs.fold<Decimal>(
-        Decimal.zero,
-        (s, t) => s + t.weightGrams,
-      );
-      final totalCostMru = selectedTxs.fold<Decimal>(
-        Decimal.zero,
-        (s, t) => s + t.totalMru,
-      );
-      final weightedKarat = GoldCalculator.weightedAverageKarat(
-        selectedTxs.map((t) => (weight: t.weightGrams, karat: t.measuredKarat)),
-      );
+      final isActuallyFull = _isFullBatch || deliverGrams >= availableWeight;
+      final ratio = isActuallyFull || availableWeight == Decimal.zero
+          ? Decimal.one
+          : (deliverGrams / availableWeight)
+              .toDecimal(scaleOnInfinitePrecision: 10);
+      final proportionalCostMru = totalBatchCostMru * ratio;
       final valueMru = CurrencyConverter.fromDisplay(rawVal, unit);
+
+      final userNote = _noteCtrl.text.trim();
+      final autoTag = isActuallyFull
+          ? 'تسليم ${batch.name} بالكامل'
+          : 'تسليم جزء من ${batch.name} (${deliverGrams.toStringAsFixed(2)} غ)';
+      final finalNote = userNote.isEmpty ? autoTag : '$autoTag — $userNote';
 
       await ref.read(appDatabaseProvider).recordInvestorGoldSettlement(
             entryId: _uuid.v4(),
             investorId: widget.investorId,
-            buyTransactionIds: selectedTxs.map((t) => t.id).toList(),
+            buyTransactionIds: batchBuys.map((t) => t.id).toList(),
             sellTransactionId: _uuid.v4(),
-            batchId: selectedTxs.first.batchId,
-            totalWeightGrams: totalWeight,
+            batchId: batch.id,
+            totalWeightGrams: deliverGrams,
             weightedKarat: weightedKarat,
             base22Mru: liveBase22Mru,
             valueMru: valueMru,
-            totalCostMru: totalCostMru,
+            totalCostMru: proportionalCostMru,
             splitId: _uuid.v4(),
-            note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+            isFullBatch: isActuallyFull,
+            note: finalNote,
           );
 
       if (mounted) {
@@ -1460,250 +1478,347 @@ class _InvestorGoldFromStockSheetState
           20,
           MediaQuery.of(context).viewInsets.bottom + 24,
         ),
-        child: StreamBuilder<List<GoldTransaction>>(
-          stream: db.watchAllTransactions(),
-          builder: (context, snap) {
-            final availableStock = (snap.data ?? const <GoldTransaction>[])
-                .where((t) => t.type == 'BUY')
-                .toList()
-                .reversed
-                .toList();
+        child: StreamBuilder<List<GoldBatche>>(
+          stream: db.watchBatches(),
+          builder: (context, batchSnap) {
+            final allBatches = batchSnap.data ?? const <GoldBatche>[];
+            return StreamBuilder<List<GoldTransaction>>(
+              stream: db.watchAllTransactions(),
+              builder: (context, txSnap) {
+                final availableBuys = (txSnap.data ?? const <GoldTransaction>[])
+                    .where((t) => t.type == 'BUY')
+                    .toList();
 
-            final selectedTxs = availableStock
-                .where((t) => _selectedIds.contains(t.id))
-                .toList();
+                // تجميع الذهب المتاح حسب السبيكة
+                final stockByBatch = <({
+                  GoldBatche batch,
+                  List<GoldTransaction> buys,
+                  Decimal totalWeight,
+                  Decimal weightedKarat,
+                  Decimal totalCostMru,
+                })>[];
 
-            final selectedWeight = selectedTxs.fold<Decimal>(
-              Decimal.zero,
-              (s, t) => s + t.weightGrams,
-            );
-            final selectedKarat = GoldCalculator.weightedAverageKarat(
-              selectedTxs
-                  .map((t) => (weight: t.weightGrams, karat: t.measuredKarat)),
-            );
+                for (final b in allBatches) {
+                  final bBuys =
+                      availableBuys.where((t) => t.batchId == b.id).toList();
+                  if (bBuys.isEmpty) continue;
+                  final w = bBuys.fold<Decimal>(
+                    Decimal.zero,
+                    (s, t) => s + t.weightGrams,
+                  );
+                  if (w <= Decimal.zero) continue;
+                  final cost = bBuys.fold<Decimal>(
+                    Decimal.zero,
+                    (s, t) => s + t.totalMru,
+                  );
+                  final k = GoldCalculator.weightedAverageKarat(
+                    bBuys.map(
+                      (t) => (weight: t.weightGrams, karat: t.measuredKarat),
+                    ),
+                  );
+                  stockByBatch.add((
+                    batch: b,
+                    buys: bBuys,
+                    totalWeight: w,
+                    weightedKarat: k,
+                    totalCostMru: cost,
+                  ));
+                }
 
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+                final selected = stockByBatch
+                    .where((s) => s.batch.id == _selectedBatchId)
+                    .firstOrNull;
+
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const AppIconBadge(
-                        icon: Icons.diamond_outlined,
-                        color: AppColors.primary,
+                      Row(
+                        children: [
+                          const AppIconBadge(
+                            icon: Icons.diamond_outlined,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              'تسليم ذهب من المخزون',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'تسليم ذهب من المخزون',
+                      const SizedBox(height: 12),
+                      if (stockByBatch.isEmpty)
+                        AppRecessedBox(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            'لا توجد سبائك متاحة في المخزون حالياً.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textMuted(context),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        Text(
+                          'اختر السبيكة (${stockByBatch.length} متاحة في المخزون):',
                           style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textMuted(context),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (availableStock.isEmpty)
-                    AppRecessedBox(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(
-                        'لا يوجد ذهب متاح في المخزون حالياً.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textMuted(context),
-                        ),
-                      ),
-                    )
-                  else ...[
-                    Text(
-                      'اختر القطع الذهبية من المخزون (${availableStock.length} متاحة):',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textMuted(context),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 220),
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: availableStock.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 6),
-                        itemBuilder: (_, i) {
-                          final tx = availableStock[i];
-                          final checked = _selectedIds.contains(tx.id);
-                          final liveValMru = GoldCalculator.total(
-                            weightGrams: tx.weightGrams,
-                            karat: tx.measuredKarat,
-                            base22Price: liveBase22Mru,
-                          );
-                          final liveValDisp =
-                              CurrencyConverter.toDisplay(liveValMru, unit);
-
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              setState(() {
-                                if (checked) {
-                                  _selectedIds.remove(tx.id);
-                                } else {
-                                  _selectedIds.add(tx.id);
-                                }
-                                _manualValueEdited = false;
-                                final nextSelected = availableStock
-                                    .where((e) => _selectedIds.contains(e.id))
-                                    .toList();
-                                _syncSuggestedValue(
-                                  nextSelected,
-                                  liveBase22Mru,
-                                  unit,
-                                );
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: checked
-                                    ? AppColors.primarySoft(context)
-                                    : AppColors.recessedBg(context),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: checked
-                                      ? AppColors.primary
-                                      : AppColors.cardBorder(context),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    checked
-                                        ? Icons.check_box_rounded
-                                        : Icons.check_box_outline_blank_rounded,
-                                    color: checked
-                                        ? AppColors.primary
-                                        : AppColors.textMuted(context),
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      '${tx.weightGrams} غ • عيار ${tx.measuredKarat}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
+                        const SizedBox(height: 8),
+                        for (final item in stockByBatch) ...[
+                          Builder(
+                            builder: (_) {
+                              final isSel =
+                                  _selectedBatchId == item.batch.id;
+                              final liveValMru = GoldCalculator.total(
+                                weightGrams: item.totalWeight,
+                                karat: item.weightedKarat,
+                                base22Price: liveBase22Mru,
+                              );
+                              final liveValDisp = CurrencyConverter.toDisplay(
+                                liveValMru,
+                                unit,
+                              );
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedBatchId = item.batch.id;
+                                      _isFullBatch = true;
+                                      _gramsCtrl.text = item.totalWeight
+                                          .toStringAsFixed(2);
+                                      _manualValueEdited = false;
+                                      _recomputeSuggestedValue(
+                                        grams: item.totalWeight,
+                                        karat: item.weightedKarat,
+                                        liveBase22Mru: liveBase22Mru,
+                                        unit: unit,
+                                      );
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSel
+                                          ? AppColors.primarySoft(context)
+                                          : AppColors.recessedBg(context),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: isSel
+                                            ? AppColors.primary
+                                            : AppColors.cardBorder(context),
+                                        width: isSel ? 1.5 : 1,
                                       ),
                                     ),
-                                  ),
-                                  Text(
-                                    '${_numFmt.format(liveValDisp.toDouble())} $unitCode',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          isSel
+                                              ? Icons.radio_button_checked_rounded
+                                              : Icons.radio_button_off_rounded,
+                                          color: isSel
+                                              ? AppColors.primary
+                                              : AppColors.textMuted(context),
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.batch.name,
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'المتاح: ${item.totalWeight.toStringAsFixed(2)} غ • عيار ${item.weightedKarat.toStringAsFixed(2)}',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: AppColors.textMuted(
+                                                    context,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Text(
+                                          '${_numFmt.format(liveValDisp.toDouble())} $unitCode',
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                        if (selected != null) ...[
+                          const SizedBox(height: 6),
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                value: true,
+                                label: Text('السبيكة بالكامل'),
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    if (selectedTxs.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      AppRecessedBox(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            Text(
-                              'المختار: ${selectedTxs.length}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                              ButtonSegment(
+                                value: false,
+                                label: Text('جزء منها (بالغرام)'),
                               ),
-                            ),
-                            Text(
-                              'الوزن: ${selectedWeight.toStringAsFixed(2)} غ',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
+                            ],
+                            selected: {_isFullBatch},
+                            onSelectionChanged: (s) {
+                              setState(() {
+                                _isFullBatch = s.first;
+                                _manualValueEdited = false;
+                                if (_isFullBatch) {
+                                  _gramsCtrl.text =
+                                      selected.totalWeight.toStringAsFixed(2);
+                                  _recomputeSuggestedValue(
+                                    grams: selected.totalWeight,
+                                    karat: selected.weightedKarat,
+                                    liveBase22Mru: liveBase22Mru,
+                                    unit: unit,
+                                  );
+                                } else {
+                                  _gramsCtrl.clear();
+                                  _valueCtrl.clear();
+                                }
+                              });
+                            },
+                          ),
+                          if (!_isFullBatch) ...[
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _gramsCtrl,
+                              autofocus: true,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
                               ),
-                            ),
-                            Text(
-                              'العيار: ${selectedKarat.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                              textDirection: TextDirection.ltr,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9.,]'),
+                                ),
+                              ],
+                              onChanged: (v) {
+                                final g = Decimal.tryParse(
+                                  v.trim().replaceAll(',', '.'),
+                                );
+                                _manualValueEdited = false;
+                                _recomputeSuggestedValue(
+                                  grams: g ?? Decimal.zero,
+                                  karat: selected.weightedKarat,
+                                  liveBase22Mru: liveBase22Mru,
+                                  unit: unit,
+                                );
+                                setState(() {});
+                              },
+                              decoration: InputDecoration(
+                                labelText:
+                                    'الوزن المسلّم بالغرام (المتاح ${selected.totalWeight.toStringAsFixed(2)} غ)',
+                                prefixIcon: const Icon(
+                                  Icons.scale_outlined,
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _valueCtrl,
-                        onChanged: (_) => _manualValueEdited = true,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textDirection: TextDirection.ltr,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _valueCtrl,
+                            onChanged: (_) => _manualValueEdited = true,
+                            keyboardType:
+                                const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            textDirection: TextDirection.ltr,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.,]'),
+                              ),
+                            ],
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: 'القيمة المحتسبة للمستثمر ($unitCode)',
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _noteCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'ملاحظة (اختياري)',
+                              prefixIcon: Icon(Icons.notes_rounded, size: 20),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _confirm(
+                                      batch: selected.batch,
+                                      batchBuys: selected.buys,
+                                      availableWeight: selected.totalWeight,
+                                      weightedKarat: selected.weightedKarat,
+                                      totalBatchCostMru: selected.totalCostMru,
+                                      liveBase22Mru: liveBase22Mru,
+                                      unit: unit,
+                                    ),
+                            icon: _saving
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.check_rounded),
+                            label: Text(
+                              _isFullBatch
+                                  ? 'تأكيد تسليم السبيكة بالكامل'
+                                  : 'تأكيد تسليم الجزء من السبيكة',
+                            ),
+                          ),
                         ],
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: 'القيمة المحتسبة للمستثمر ($unitCode)',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _noteCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'ملاحظة (اختياري)',
-                          prefixIcon: Icon(Icons.notes_rounded, size: 20),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _confirm(selectedTxs, liveBase22Mru, unit),
-                        icon: _saving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.check_rounded),
-                        label: const Text('تأكيد التسليم من المخزون'),
-                      ),
+                      ],
                     ],
-                  ],
-                ],
-              ),
+                  ),
+                );
+              },
             );
           },
         ),

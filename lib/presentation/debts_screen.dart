@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -12,6 +16,29 @@ import '../data/database.dart';
 import '../data/services/pdf_service.dart';
 import 'transaction_detail_screen.dart';
 import 'widgets/app_surface.dart';
+
+const _kSettlementMethods = <({String key, String label})>[
+  (key: 'CASH', label: 'نقداً (كاش)'),
+  (key: 'BANKILY', label: 'بنكيلي'),
+  (key: 'MASRVI', label: 'مصرفي'),
+  (key: 'SEDAD', label: 'سداد'),
+  (key: 'CLICK', label: 'كليك'),
+];
+
+String _settlementMethodLabel(String key) {
+  for (final m in _kSettlementMethods) {
+    if (m.key == key) return m.label;
+  }
+  return key;
+}
+
+String _settlementKindLabel(String kind) => switch (kind) {
+      'PAY_TO_CUSTOMER' => 'تسديد للعميل',
+      'ADD_SHOP_DEBT' => 'زيادة دين على المحل',
+      'RECEIVE_FROM_CUSTOMER' => 'سداد من العميل',
+      'ADD_CLIENT_DEBT' => 'زيادة دين على العميل',
+      _ => 'تسوية',
+    };
 
 enum _ClientFilter { all, owedToShop, owedByShop }
 
@@ -132,63 +159,11 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   }
 
   Future<void> _showQuickAdjustDialog(Customer customer) async {
-    final amountCtrl = TextEditingController();
-    var isPayment = true;
-    final unit = ref.read(currencyUnitProvider);
-    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-
-    final ok = await showDialog<bool>(
+    await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text('تسوية رصيد — ${customer.fullName}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('سداد (له)')),
-                  ButtonSegment(value: false, label: Text('دين جديد (عليه)')),
-                ],
-                selected: {isPayment},
-                onSelectionChanged: (s) => setLocal(() => isPayment = s.first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amountCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(labelText: 'المبلغ ($unitCode)'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('تأكيد'),
-            ),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      builder: (_) => _CustomerSettlementSheet(customer: customer),
     );
-
-    if (ok == true) {
-      final raw = Decimal.tryParse(amountCtrl.text.trim());
-      if (raw != null && raw > Decimal.zero) {
-        final mru = CurrencyConverter.fromDisplay(raw, unit);
-        final delta = isPayment ? -mru : mru;
-        await ref.read(appDatabaseProvider).adjustCustomerBalance(
-              customerId: customer.id,
-              deltaMru: delta,
-            );
-      }
-    }
-    amountCtrl.dispose();
   }
 
   Future<void> _confirmDeleteCustomer(Customer customer) async {
@@ -680,62 +655,11 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
   }
 
   Future<void> _adjustBalance(Customer customer) async {
-    final amountCtrl = TextEditingController();
-    var isPayment = true;
-    final unit = ref.read(currencyUnitProvider);
-    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-
-    final ok = await showDialog<bool>(
+    await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('تسوية / تعديل الرصيد'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('سداد (له)')),
-                  ButtonSegment(value: false, label: Text('دين جديد (عليه)')),
-                ],
-                selected: {isPayment},
-                onSelectionChanged: (s) => setLocal(() => isPayment = s.first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amountCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(labelText: 'المبلغ ($unitCode)'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('تأكيد'),
-            ),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      builder: (_) => _CustomerSettlementSheet(customer: customer),
     );
-
-    if (ok == true) {
-      final raw = Decimal.tryParse(amountCtrl.text.trim());
-      if (raw != null && raw > Decimal.zero) {
-        final mru = CurrencyConverter.fromDisplay(raw, unit);
-        await ref.read(appDatabaseProvider).adjustCustomerBalance(
-              customerId: customer.id,
-              deltaMru: isPayment ? -mru : mru,
-            );
-      }
-    }
-    amountCtrl.dispose();
   }
 
   @override
@@ -1194,6 +1118,70 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                               ],
                             ),
                           ),
+
+                          const SizedBox(height: 16),
+
+                          // 5. سجل التسويات والدفعات (مع وسيلة الدفع وصورة الإيصال والملاحظة)
+                          StreamBuilder<List<CustomerSettlement>>(
+                            stream: db.watchCustomerSettlements(customer.id),
+                            builder: (context, setSnap) {
+                              final settlements = setSnap.data ??
+                                  const <CustomerSettlement>[];
+                              if (settlements.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 3.5,
+                                        height: 18,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary,
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'سجل التسويات والدفعات (${settlements.length})',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  AppCard(
+                                    padding: EdgeInsets.zero,
+                                    radius: 18,
+                                    child: Column(
+                                      children: [
+                                        for (var i = 0;
+                                            i < settlements.length;
+                                            i++) ...[
+                                          if (i > 0)
+                                            Divider(
+                                              height: 1,
+                                              color:
+                                                  AppColors.cardBorder(context),
+                                            ),
+                                          _SettlementRow(
+                                            settlement: settlements[i],
+                                            unit: unit,
+                                            numFmt: _numFmt,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -1204,6 +1192,478 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
           },
         );
       },
+    );
+  }
+}
+
+class _SettlementRow extends StatelessWidget {
+  const _SettlementRow({
+    required this.settlement,
+    required this.unit,
+    required this.numFmt,
+  });
+
+  final CustomerSettlement settlement;
+  final CurrencyUnit unit;
+  final NumberFormat numFmt;
+
+  static final _dtFmt = DateFormat('dd/MM/yyyy • HH:mm', 'en_US');
+
+  void _viewReceipt(BuildContext context, String path) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppBar(
+              title: const Text('صورة الإيصال'),
+              automaticallyImplyLeading: false,
+              actions: [
+                IconButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            Flexible(
+              child: InteractiveViewer(
+                child: Image.file(
+                  File(path),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('تعذّر تحميل صورة الإيصال.'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+    final amtDisp = CurrencyConverter.toDisplay(settlement.amountMru, unit);
+    final isPayOut = settlement.kind == 'PAY_TO_CUSTOMER' ||
+        settlement.kind == 'ADD_CLIENT_DEBT';
+    final color = isPayOut
+        ? AppColors.okColor(context)
+        : AppColors.dangerColor(context);
+    final hasReceipt = settlement.receiptPath != null &&
+        settlement.receiptPath!.isNotEmpty &&
+        File(settlement.receiptPath!).existsSync();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              isPayOut
+                  ? Icons.arrow_upward_rounded
+                  : Icons.arrow_downward_rounded,
+              size: 18,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _settlementKindLabel(settlement.kind),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_settlementMethodLabel(settlement.paymentMethod)} • ${_dtFmt.format(settlement.createdAt)}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textMuted(context),
+                  ),
+                ),
+                if (settlement.note != null && settlement.note!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    settlement.note!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textMuted(context),
+                    ),
+                  ),
+                ],
+                if (hasReceipt) ...[
+                  const SizedBox(height: 6),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _viewReceipt(context, settlement.receiptPath!),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.file(
+                            File(settlement.receiptPath!),
+                            width: 34,
+                            height: 34,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'عرض الإيصال',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${numFmt.format(amtDisp.toDouble())} $unitCode',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// نافذة التسوية الدقيقة للعميل: نوع التسوية + المبلغ + وسيلة الدفع + صورة الإيصال + ملاحظة.
+class _CustomerSettlementSheet extends ConsumerStatefulWidget {
+  const _CustomerSettlementSheet({required this.customer});
+
+  final Customer customer;
+
+  @override
+  ConsumerState<_CustomerSettlementSheet> createState() =>
+      _CustomerSettlementSheetState();
+}
+
+class _CustomerSettlementSheetState
+    extends ConsumerState<_CustomerSettlementSheet> {
+  static const _uuid = Uuid();
+  static final _numFmt = NumberFormat('#,##0', 'en_US');
+  final _picker = ImagePicker();
+
+  final _amountCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  late String _kind;
+  String _paymentMethod = 'CASH';
+  String? _receiptPath;
+  bool _saving = false;
+
+  bool get _isShopOwesCustomer => widget.customer.balanceMru <= Decimal.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _kind = _isShopOwesCustomer ? 'PAY_TO_CUSTOMER' : 'RECEIVE_FROM_CUSTOMER';
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickReceipt(ImageSource source) async {
+    final picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1600,
+    );
+    if (picked != null && mounted) {
+      setState(() => _receiptPath = picked.path);
+    }
+  }
+
+  Future<void> _confirm() async {
+    final unit = ref.read(currencyUnitProvider);
+    final raw = Decimal.tryParse(
+      _amountCtrl.text.trim().replaceAll(',', '.'),
+    );
+    if (raw == null || raw <= Decimal.zero) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى إدخال مبلغ صحيح.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final amountMru = CurrencyConverter.fromDisplay(raw, unit);
+      await ref.read(appDatabaseProvider).recordCustomerSettlement(
+            settlementId: _uuid.v4(),
+            customerId: widget.customer.id,
+            kind: _kind,
+            amountMru: amountMru,
+            paymentMethod: _paymentMethod,
+            receiptPath: _receiptPath,
+            note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+          );
+      if (mounted) {
+        Navigator.pop(context, true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('تم تسجيل ${_settlementKindLabel(_kind)} بنجاح.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = ref.watch(currencyUnitProvider);
+    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
+    final balDisp = CurrencyConverter.toDisplay(widget.customer.balanceMru, unit);
+    final balStatus = widget.customer.balanceMru < Decimal.zero
+        ? 'له لدى المحل'
+        : widget.customer.balanceMru > Decimal.zero
+            ? 'عليه للمحل'
+            : 'الحساب مصفّر';
+
+    final segments = _isShopOwesCustomer
+        ? const [
+            ButtonSegment<String>(
+              value: 'PAY_TO_CUSTOMER',
+              label: Text('تسديد للعميل'),
+            ),
+            ButtonSegment<String>(
+              value: 'ADD_SHOP_DEBT',
+              label: Text('زيادة دين على المحل'),
+            ),
+          ]
+        : const [
+            ButtonSegment<String>(
+              value: 'RECEIVE_FROM_CUSTOMER',
+              label: Text('سداد من العميل'),
+            ),
+            ButtonSegment<String>(
+              value: 'ADD_CLIENT_DEBT',
+              label: Text('زيادة دين عليه'),
+            ),
+          ];
+
+    final helperText = switch (_kind) {
+      'PAY_TO_CUSTOMER' =>
+        'أعطيت العميل هذا المبلغ — سينقص الدين المستحق له على المحل.',
+      'ADD_SHOP_DEBT' =>
+        'العميل ترك عندك هذا المبلغ — سيزداد الدين المستحق له على المحل.',
+      'RECEIVE_FROM_CUSTOMER' =>
+        'استلمت هذا المبلغ من العميل — سينقص الدين الذي عليه للمحل.',
+      _ => 'أضفت هذا المبلغ على العميل — سيزداد الدين الذي عليه للمحل.',
+    };
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const AppIconBadge(
+                    icon: Icons.account_balance_wallet_outlined,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'تسوية — ${widget.customer.fullName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'الرصيد الحالي: ${_numFmt.format(balDisp.abs().toDouble())} $unitCode ($balStatus)',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SegmentedButton<String>(
+                segments: segments,
+                selected: {_kind},
+                onSelectionChanged: (s) => setState(() => _kind = s.first),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                helperText,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textMuted(context),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _amountCtrl,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                textDirection: TextDirection.ltr,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'المبلغ ($unitCode)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey(_paymentMethod),
+                initialValue: _paymentMethod,
+                decoration: const InputDecoration(labelText: 'وسيلة الدفع'),
+                items: [
+                  for (final m in _kSettlementMethods)
+                    DropdownMenuItem(value: m.key, child: Text(m.label)),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _paymentMethod = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              // إرفاق صورة الإيصال (اختياري)
+              if (_receiptPath != null) ...[
+                AppRecessedBox(
+                  radius: 14,
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.file(
+                          File(_receiptPath!),
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'تم إرفاق صورة الإيصال',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => setState(() => _receiptPath = null),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: AppColors.dangerColor(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickReceipt(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: const Text('صورة الإيصال'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickReceipt(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                        label: const Text('تصوير الإيصال'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'ملاحظة (اختياري)',
+                  prefixIcon: Icon(Icons.notes_rounded, size: 20),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _saving ? null : _confirm,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_rounded),
+                label: const Text('تأكيد التسوية'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -94,6 +94,20 @@ class InvestorEntries extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class CustomerSettlements extends Table {
+  TextColumn get id => text()();
+  TextColumn get customerId => text().references(Customers, #id)();
+  /// PAY_TO_CUSTOMER (+balance) | ADD_SHOP_DEBT (-balance) | RECEIVE_FROM_CUSTOMER (-balance) | ADD_CLIENT_DEBT (+balance)
+  TextColumn get kind => text()();
+  TextColumn get amountMru => text().map(const DecimalConverter())();
+  TextColumn get paymentMethod => text()(); // CASH|BANKILY|MASRVI|SEDAD|CLICK
+  TextColumn get receiptPath => text().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(tables: [
   Customers,
   GoldBatches,
@@ -101,6 +115,7 @@ class InvestorEntries extends Table {
   PaymentSplits,
   Investors,
   InvestorEntries,
+  CustomerSettlements,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e, {this.userScope = 'default'});
@@ -109,7 +124,7 @@ class AppDatabase extends _$AppDatabase {
   final String userScope;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -118,6 +133,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 2) {
             await m.createTable(investors);
             await m.createTable(investorEntries);
+          }
+          if (from < 3) {
+            await m.createTable(customerSettlements);
           }
         },
       );
@@ -392,7 +410,60 @@ class AppDatabase extends _$AppDatabase {
       await (update(transactions)..where((t) => t.customerId.equals(id))).write(
         const TransactionsCompanion(customerId: Value(null)),
       );
+      await (delete(customerSettlements)
+            ..where((t) => t.customerId.equals(id)))
+          .go();
       await (delete(customers)..where((t) => t.id.equals(id))).go();
+    });
+  }
+
+  /// متابعة سجل التسويات والدفعات لعميل محدد من الأحدث للأقدم.
+  Stream<List<CustomerSettlement>> watchCustomerSettlements(
+    String customerId,
+  ) =>
+      (select(customerSettlements)
+            ..where((t) => t.customerId.equals(customerId))
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .watch();
+
+  /// تسجيل تسوية دقيقة لعميل مع وسيلة الدفع وصورة الإيصال والملاحظة وتحديث الرصيد في معاملة ACID واحدة.
+  /// - PAY_TO_CUSTOMER / ADD_CLIENT_DEBT: +amountMru (ينقص الدين على المحل أو يزيد الدين على العميل)
+  /// - ADD_SHOP_DEBT / RECEIVE_FROM_CUSTOMER: -amountMru (يزيد الدين على المحل أو ينقص الدين على العميل)
+  Future<void> recordCustomerSettlement({
+    required String settlementId,
+    required String customerId,
+    required String kind,
+    required Decimal amountMru,
+    required String paymentMethod,
+    String? receiptPath,
+    String? note,
+  }) {
+    final now = DateTime.now();
+    final isPositiveDelta =
+        kind == 'PAY_TO_CUSTOMER' || kind == 'ADD_CLIENT_DEBT';
+    final delta = isPositiveDelta ? amountMru : -amountMru;
+
+    return transaction(() async {
+      await into(customerSettlements).insert(
+        CustomerSettlementsCompanion.insert(
+          id: settlementId,
+          customerId: customerId,
+          kind: kind,
+          amountMru: amountMru,
+          paymentMethod: paymentMethod,
+          receiptPath: Value(receiptPath),
+          note: Value(note),
+          createdAt: now,
+        ),
+      );
+      final c = await (select(customers)..where((t) => t.id.equals(customerId)))
+          .getSingle();
+      await (update(customers)..where((t) => t.id.equals(customerId))).write(
+        CustomersCompanion(
+          balanceMru: Value(c.balanceMru + delta),
+          updatedAt: Value(now),
+        ),
+      );
     });
   }
 
@@ -515,7 +586,7 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// تسليم ذهب من المخزون المتاح للمستثمر وخصم قيمته من رصيده في معاملة ACID واحدة.
+  /// تسليم سبيكة كاملة أو جزء منها (بالغرام) من المخزون المتاح للمستثمر وخصم قيمتها من رصيده في معاملة ACID واحدة.
   Future<void> recordInvestorGoldSettlement({
     required String entryId,
     required String investorId,
@@ -528,15 +599,49 @@ class AppDatabase extends _$AppDatabase {
     required Decimal valueMru,
     required Decimal totalCostMru,
     required String splitId,
+    bool isFullBatch = true,
     String? note,
   }) {
     final now = DateTime.now();
     return transaction(() async {
-      // 1. خصم القطع الذهبية المختارة من المخزون المتاح (تمييزها كـ SOLD)
-      for (final id in buyTransactionIds) {
-        await (update(transactions)..where((t) => t.id.equals(id))).write(
-          const TransactionsCompanion(type: Value('SOLD')),
-        );
+      // 1. خصم الذهب المختار من المخزون المتاح (سبيكة كاملة أو جزء بالغرام FIFO)
+      if (isFullBatch) {
+        for (final id in buyTransactionIds) {
+          await (update(transactions)..where((t) => t.id.equals(id))).write(
+            const TransactionsCompanion(type: Value('SOLD')),
+          );
+        }
+      } else {
+        var remainingToDeduct = totalWeightGrams;
+        final batchBuys = await (select(transactions)
+              ..where(
+                (t) => t.batchId.equals(batchId) & t.type.equals('BUY'),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
+
+        for (final tx in batchBuys) {
+          if (remainingToDeduct <= Decimal.zero) break;
+          if (tx.weightGrams <= remainingToDeduct) {
+            await (update(transactions)..where((t) => t.id.equals(tx.id)))
+                .write(const TransactionsCompanion(type: Value('SOLD')));
+            remainingToDeduct -= tx.weightGrams;
+          } else {
+            // خصم جزئي من هذه القطعة مع الحفاظ على التناسب الدقيق للتكلفة
+            final newWeight = tx.weightGrams - remainingToDeduct;
+            final ratio = (newWeight / tx.weightGrams)
+                .toDecimal(scaleOnInfinitePrecision: 10);
+            final newTotalMru = tx.totalMru * ratio;
+            await (update(transactions)..where((t) => t.id.equals(tx.id)))
+                .write(
+              TransactionsCompanion(
+                weightGrams: Value(newWeight),
+                totalMru: Value(newTotalMru),
+              ),
+            );
+            remainingToDeduct = Decimal.zero;
+          }
+        }
       }
 
       // 2. تسجيل عملية إخراج/بيع الذهب من المخزون
