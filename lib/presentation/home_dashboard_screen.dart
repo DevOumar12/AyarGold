@@ -49,6 +49,13 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       final storage = ref.read(secureStorageProvider);
       final fields = await storage.readProfileFields(userKey);
       final avatar = await storage.readAvatarPath(userKey);
+      final savedManualStr = await storage.readManualBase22Mru(userKey);
+      final savedManual = savedManualStr != null
+          ? Decimal.tryParse(savedManualStr)
+          : null;
+      if (savedManual != null && savedManual > Decimal.zero && mounted) {
+        ref.read(base22MruProvider.notifier).state = savedManual;
+      }
       var ownerName = fields['owner_name'] ?? '';
       var shopName = fields['shop_name'] ?? '';
       var phone = fields['phone'] ?? '';
@@ -59,7 +66,9 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         try {
           final row = await client
               .from('merchants')
-              .select('owner_name, shop_name, phone')
+              .select(
+                'owner_name, shop_name, phone, currency_type, manual_base_22k, is_dark_mode',
+              )
               .eq('id', user.id)
               .maybeSingle();
           if (row != null) {
@@ -69,6 +78,25 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
             if (rOwner.isNotEmpty) ownerName = rOwner;
             if (rShop.isNotEmpty) shopName = rShop;
             if (rPhone.isNotEmpty) phone = rPhone;
+
+            final rCurrency = row['currency_type'] as String?;
+            if (rCurrency == 'MRU') {
+              ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mru;
+            } else if (rCurrency == 'MRO') {
+              ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mro;
+            }
+
+            if (savedManual == null && row['manual_base_22k'] != null) {
+              final cloudManual =
+                  Decimal.tryParse(row['manual_base_22k'].toString());
+              if (cloudManual != null && cloudManual > Decimal.zero && mounted) {
+                ref.read(base22MruProvider.notifier).state = cloudManual;
+                await storage.saveManualBase22Mru(
+                  userKey,
+                  cloudManual.toString(),
+                );
+              }
+            }
           }
         } catch (_) {}
       }
@@ -107,7 +135,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
     }
     final db = ref.watch(appDatabaseProvider);
     final unit = ref.watch(currencyUnitProvider);
-    final base22Mru = ref.watch(base22MruProvider);
+    final globalRate = ref.watch(latestMarketRateProvider).valueOrNull;
     final profile = ref.watch(merchantProfileProvider);
     final localEmail = ref.watch(localActiveEmailProvider);
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
@@ -140,7 +168,11 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         );
         final totalAmountDisp =
             CurrencyConverter.toDisplay(totalAmountMru, unit);
-        final base22Disp = CurrencyConverter.toDisplay(base22Mru, unit);
+        final global24Disp = globalRate != null
+            ? CurrencyConverter.toDisplay(globalRate.base22kMru, unit)
+                    .toDouble() *
+                (24 / 22)
+            : null;
 
         final recentDesc = allAsc.reversed.take(5).toList();
 
@@ -506,9 +538,10 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: AppDashedCard(
-                            icon: Icons.show_chart_rounded,
-                            label:
-                                'سعر اليوم • ${_numFmt.format(base22Disp.toDouble() * (24 / 22))}',
+                            icon: Icons.public_rounded,
+                            label: global24Disp != null
+                                ? 'السعر العالمي • ${_numFmt.format(global24Disp)}'
+                                : 'السعر العالمي للذهب',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const DailyGoldPriceScreen(),

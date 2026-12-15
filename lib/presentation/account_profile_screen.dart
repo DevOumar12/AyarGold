@@ -222,8 +222,8 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
           'phone': phone,
           'currency_type': unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
           'pricing_source': source == PricingSource.api ? 'API' : 'MANUAL',
-          'manual_price_22k_mru': base22Mru.toString(),
-          'dark_mode': isDark,
+          'manual_base_22k': base22Mru.toString(),
+          'is_dark_mode': isDark,
         });
       }
 

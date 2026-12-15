@@ -306,6 +306,9 @@ class AppDatabase extends _$AppDatabase {
       final txRow = await (select(transactions)
             ..where((t) => t.id.equals(transactionId)))
           .getSingle();
+      // تعليم المعاملة كمعلقة للمزامنة حتى تُرفع دفعة السداد الجديدة للسحابة
+      await (update(transactions)..where((t) => t.id.equals(transactionId)))
+          .write(const TransactionsCompanion(syncStatus: Value('PENDING')));
       final c = await (select(customers)..where((t) => t.id.equals(customerId)))
           .getSingle();
       // في عملية البيع (عليه للمحل): السداد ينقص رصيده الموجب (-).
@@ -337,10 +340,13 @@ class AppDatabase extends _$AppDatabase {
     String? buyerCustomerId,
   }) {
     return transaction(() async {
-      // تمييز عمليات الشراء المحددة كمباعة
+      // تمييز عمليات الشراء المحددة كمباعة وتعليمها للمزامنة
       for (final id in buyTransactionIds) {
         await (update(transactions)..where((t) => t.id.equals(id))).write(
-          const TransactionsCompanion(type: Value('SOLD')),
+          const TransactionsCompanion(
+            type: Value('SOLD'),
+            syncStatus: Value('PENDING'),
+          ),
         );
       }
 
@@ -408,7 +414,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteCustomer(String id) {
     return transaction(() async {
       await (update(transactions)..where((t) => t.customerId.equals(id))).write(
-        const TransactionsCompanion(customerId: Value(null)),
+        const TransactionsCompanion(
+          customerId: Value(null),
+          syncStatus: Value('PENDING'),
+        ),
       );
       await (delete(customerSettlements)
             ..where((t) => t.customerId.equals(id)))
@@ -608,7 +617,10 @@ class AppDatabase extends _$AppDatabase {
       if (isFullBatch) {
         for (final id in buyTransactionIds) {
           await (update(transactions)..where((t) => t.id.equals(id))).write(
-            const TransactionsCompanion(type: Value('SOLD')),
+            const TransactionsCompanion(
+              type: Value('SOLD'),
+              syncStatus: Value('PENDING'),
+            ),
           );
         }
       } else {
@@ -624,7 +636,12 @@ class AppDatabase extends _$AppDatabase {
           if (remainingToDeduct <= Decimal.zero) break;
           if (tx.weightGrams <= remainingToDeduct) {
             await (update(transactions)..where((t) => t.id.equals(tx.id)))
-                .write(const TransactionsCompanion(type: Value('SOLD')));
+                .write(
+              const TransactionsCompanion(
+                type: Value('SOLD'),
+                syncStatus: Value('PENDING'),
+              ),
+            );
             remainingToDeduct -= tx.weightGrams;
           } else {
             // خصم جزئي من هذه القطعة مع الحفاظ على التناسب الدقيق للتكلفة
@@ -637,6 +654,7 @@ class AppDatabase extends _$AppDatabase {
               TransactionsCompanion(
                 weightGrams: Value(newWeight),
                 totalMru: Value(newTotalMru),
+                syncStatus: const Value('PENDING'),
               ),
             );
             remainingToDeduct = Decimal.zero;

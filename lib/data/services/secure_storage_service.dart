@@ -93,5 +93,20 @@ class SecureStorageService {
   Future<String?> readLastMarketRateJson() =>
       _storage.read(key: _kLastMarketRate);
 
+  Future<void> saveManualBase22Mru(String userKey, String value) =>
+      _storage.write(key: _scopedKey(userKey, 'manual_base22_mru'), value: value);
+
+  Future<String?> readManualBase22Mru(String userKey) =>
+      _storage.read(key: _scopedKey(userKey, 'manual_base22_mru'));
+
+  Future<void> saveLastBackupAt(String userKey, String isoTimestamp) =>
+      _storage.write(
+        key: _scopedKey(userKey, 'last_backup_at'),
+        value: isoTimestamp,
+      );
+
+  Future<String?> readLastBackupAt(String userKey) =>
+      _storage.read(key: _scopedKey(userKey, 'last_backup_at'));
+
   Future<void> clearAll() => _storage.deleteAll();
 }

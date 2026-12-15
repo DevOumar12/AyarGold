@@ -40,13 +40,39 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
 
   final _weight = TextEditingController();
   final _karat = TextEditingController();
+  final _gramPrice = TextEditingController();
   String? _selectedBatchId;
+  CurrencyUnit? _lastUnit;
+
+  @override
+  void initState() {
+    super.initState();
+    final unit = ref.read(currencyUnitProvider);
+    final base22Mru = ref.read(base22MruProvider);
+    _lastUnit = unit;
+    _gramPrice.text = CurrencyConverter.toDisplay(base22Mru, unit).toString();
+  }
 
   @override
   void dispose() {
     _weight.dispose();
     _karat.dispose();
+    _gramPrice.dispose();
     super.dispose();
+  }
+
+  void _syncGramPriceWithUnit(CurrencyUnit nextUnit) {
+    final prevUnit = _lastUnit;
+    if (prevUnit == null || prevUnit == nextUnit) {
+      _lastUnit = nextUnit;
+      return;
+    }
+    final parsed = _parse(_gramPrice.text);
+    if (parsed != null && parsed > Decimal.zero) {
+      final mru = CurrencyConverter.fromDisplay(parsed, prevUnit);
+      _gramPrice.text = CurrencyConverter.toDisplay(mru, nextUnit).toString();
+    }
+    _lastUnit = nextUnit;
   }
 
   Decimal? _parse(String s) => Decimal.tryParse(s.trim().replaceAll(',', '.'));
@@ -86,6 +112,13 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
     required Decimal base22Mru,
     required Decimal totalMru,
   }) async {
+    // حفظ آخر سعر غرام يدوي أدخله المستخدم
+    ref.read(base22MruProvider.notifier).state = base22Mru;
+    final userKey = ref.read(activeUserKeyProvider);
+    await ref
+        .read(secureStorageProvider)
+        .saveManualBase22Mru(userKey, base22Mru.toString());
+
     final batch = await _ensureOpenBatch(openBatches);
     if (!mounted) return;
     final saved = await Navigator.of(context).push<bool>(
@@ -113,15 +146,27 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(currencyUnitProvider);
-    final base22 = ref.watch(base22MruProvider);
+    _syncGramPriceWithUnit(unit);
     final db = ref.watch(appDatabaseProvider);
 
+    final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
     final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
     final w = _parse(_weight.text);
     final k = _parse(_karat.text);
-    final valid = GoldCalculator.isValidInput(weight: w, karat: k);
+    final gramPriceDisp = _parse(_gramPrice.text);
+    final hasValidPrice =
+        gramPriceDisp != null && gramPriceDisp > Decimal.zero;
+    final manualBase22Mru = hasValidPrice
+        ? CurrencyConverter.fromDisplay(gramPriceDisp, unit)
+        : null;
+    final valid =
+        GoldCalculator.isValidInput(weight: w, karat: k) && hasValidPrice;
     final total = valid
-        ? GoldCalculator.total(weightGrams: w!, karat: k!, base22Price: base22)
+        ? GoldCalculator.total(
+            weightGrams: w!,
+            karat: k!,
+            base22Price: manualBase22Mru!,
+          )
         : null;
 
     final body = StreamBuilder<List<GoldBatche>>(
@@ -169,16 +214,51 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'بيانات القطعة الذهبية',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                          const Expanded(
+                            child: Text(
+                              'بيانات القطعة الذهبية',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              ref.read(currencyUnitProvider.notifier).state =
+                                  unit == CurrencyUnit.mro
+                                      ? CurrencyUnit.mru
+                                      : CurrencyUnit.mro;
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft(context),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                unitCode,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 14),
+                      _NumberField(
+                        controller: _gramPrice,
+                        label: 'سعر الغرام يدوياً (عيار 22 - $unitCode)',
+                        hint: unit == CurrencyUnit.mro ? '50000' : '5000',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: 12),
                       _NumberField(
                         controller: _weight,
                         label: 'الوزن (غرام)',
@@ -246,7 +326,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                             currentBatchWeight: currentBatchWeight,
                             weightGrams: w!,
                             measuredKarat: k!,
-                            base22Mru: base22,
+                            base22Mru: manualBase22Mru!,
                             totalMru: total!,
                           )
                       : null,

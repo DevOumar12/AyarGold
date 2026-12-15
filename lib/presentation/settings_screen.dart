@@ -1,10 +1,11 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/currency.dart';
 import '../core/providers.dart';
+import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import 'account_profile_screen.dart';
 import 'admin/admin_panel_screen.dart';
@@ -20,9 +21,10 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  static final _backupDateFmt = DateFormat('dd/MM/yyyy • HH:mm', 'en_US');
   final _manual22kCtrl = TextEditingController();
-  bool _refreshingRate = false;
   bool _syncing = false;
+  String? _lastBackupText;
 
   @override
   void initState() {
@@ -31,6 +33,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final base22Mru = ref.read(base22MruProvider);
     _manual22kCtrl.text =
         CurrencyConverter.toDisplay(base22Mru, unit).toString();
+    _loadLastBackupTime();
+  }
+
+  Future<void> _loadLastBackupTime() async {
+    final userKey = ref.read(activeUserKeyProvider);
+    final iso = await ref.read(secureStorageProvider).readLastBackupAt(userKey);
+    if (iso != null && mounted) {
+      final dt = DateTime.tryParse(iso)?.toLocal();
+      if (dt != null) {
+        setState(() => _lastBackupText = _backupDateFmt.format(dt));
+      }
+    }
   }
 
   @override
@@ -44,59 +58,300 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  Future<void> _refreshLiveRate() async {
-    setState(() => _refreshingRate = true);
+  Future<void> _syncMerchantSettingsToCloud() async {
+    final client = SupabaseConfig.clientOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
     try {
-      final service = ref.read(marketRateServiceProvider);
-      final snapshot = await service.refreshNow();
-      if (snapshot != null) {
-        await service.saveLocalCache(ref.read(secureStorageProvider), snapshot);
-        ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
-        final unit = ref.read(currencyUnitProvider);
-        _manual22kCtrl.text =
-            CurrencyConverter.toDisplay(snapshot.base22kMru, unit).toString();
-        ref.invalidate(latestMarketRateProvider);
-        _snack('تم تحديث سعر العيار العالمي بنجاح.');
-      } else {
-        _snack('السعر التلقائي يتطلب تفعيل Supabase Edge Function.');
-      }
-    } catch (e) {
-      _snack('تعذّر تحديث السعر: $e');
-    } finally {
-      if (mounted) setState(() => _refreshingRate = false);
-    }
+      final unit = ref.read(currencyUnitProvider);
+      final base22Mru = ref.read(base22MruProvider);
+      final isDark = ref.read(isDarkModeProvider);
+      await client.from('merchants').upsert({
+        'id': user.id,
+        'currency_type': unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
+        'pricing_source': 'MANUAL',
+        'manual_base_22k': base22Mru.toString(),
+        'is_dark_mode': isDark,
+      });
+    } catch (_) {}
   }
 
-  Future<void> _syncNow() async {
-    setState(() => _syncing = true);
+  Future<void> _restoreMerchantSettingsFromCloud() async {
+    final client = SupabaseConfig.clientOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
     try {
-      final res = await ref.read(syncServiceProvider).syncPending();
+      final row = await client
+          .from('merchants')
+          .select(
+            'owner_name, shop_name, phone, currency_type, manual_base_22k, is_dark_mode',
+          )
+          .eq('id', user.id)
+          .maybeSingle();
+      if (row == null) return;
+      final rCurrency = row['currency_type'] as String?;
+      if (rCurrency == 'MRU') {
+        ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mru;
+      } else if (rCurrency == 'MRO') {
+        ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mro;
+      }
+      if (row['manual_base_22k'] != null) {
+        final manual = Decimal.tryParse(row['manual_base_22k'].toString());
+        if (manual != null && manual > Decimal.zero) {
+          ref.read(base22MruProvider.notifier).state = manual;
+          final userKey = ref.read(activeUserKeyProvider);
+          await ref
+              .read(secureStorageProvider)
+              .saveManualBase22Mru(userKey, manual.toString());
+        }
+      }
+      final prev = ref.read(merchantProfileProvider);
+      ref.read(merchantProfileProvider.notifier).state = prev.copyWith(
+        ownerName: (row['owner_name'] as String?)?.isNotEmpty == true
+            ? row['owner_name'] as String
+            : prev.ownerName,
+        shopName: (row['shop_name'] as String?)?.isNotEmpty == true
+            ? row['shop_name'] as String
+            : prev.shopName,
+        phone: (row['phone'] as String?)?.isNotEmpty == true
+            ? row['phone'] as String
+            : prev.phone,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _runFullBackup({VoidCallback? onUpdated}) async {
+    setState(() => _syncing = true);
+    onUpdated?.call();
+    try {
+      await _syncMerchantSettingsToCloud();
+      final res =
+          await ref.read(syncServiceProvider).syncBidirectional(fullUpload: true);
       if (!res.isOk) {
-        _snack('تعذّرت المزامنة: ${res.error}');
+        _snack('تعذّر حفظ النسخة الاحتياطية: ${res.error}');
       } else {
-        final total = res.uploadedTransactions + res.pulledRecords;
+        final now = DateTime.now();
+        final userKey = ref.read(activeUserKeyProvider);
+        await ref
+            .read(secureStorageProvider)
+            .saveLastBackupAt(userKey, now.toIso8601String());
+        if (mounted) {
+          setState(() => _lastBackupText = _backupDateFmt.format(now));
+        }
+        onUpdated?.call();
         _snack(
-          total > 0
-              ? 'تمت مزامنة $total سجل مع السحابة بنجاح.'
-              : 'البيانات متزامنة بالكامل.',
+          'تم حفظ النسخة الاحتياطية بنجاح (${res.uploadedRecords} سجل محفوظ في السحابة).',
         );
       }
     } catch (e) {
-      _snack('تعذّرت المزامنة: $e');
+      _snack('تعذّر حفظ النسخة الاحتياطية: $e');
     } finally {
       if (mounted) setState(() => _syncing = false);
+      onUpdated?.call();
     }
+  }
+
+  Future<void> _runRestoreFromCloud({VoidCallback? onUpdated}) async {
+    setState(() => _syncing = true);
+    onUpdated?.call();
+    try {
+      final res = await ref.read(syncServiceProvider).pullFromCloud();
+      if (!res.isOk) {
+        _snack('تعذّرت الاستعادة: ${res.error}');
+      } else {
+        await _restoreMerchantSettingsFromCloud();
+        final now = DateTime.now();
+        final userKey = ref.read(activeUserKeyProvider);
+        await ref
+            .read(secureStorageProvider)
+            .saveLastBackupAt(userKey, now.toIso8601String());
+        if (mounted) {
+          setState(() => _lastBackupText = _backupDateFmt.format(now));
+        }
+        onUpdated?.call();
+        _snack(
+          res.pulledRecords > 0
+              ? 'تمت استعادة ${res.pulledRecords} سجل من السحابة بنجاح.'
+              : 'لا توجد بيانات إضافية للاستعادة؛ جهازك محدّث بالكامل.',
+        );
+      }
+    } catch (e) {
+      _snack('تعذّرت الاستعادة: $e');
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+      onUpdated?.call();
+    }
+  }
+
+  Future<void> _openBackupSheet() async {
+    final db = ref.read(appDatabaseProvider);
+    final batchesCount = (await db.select(db.goldBatches).get()).length;
+    final txCount = (await db.select(db.transactions).get()).length;
+    final customersCount = (await db.select(db.customers).get()).length;
+    final investorsCount = (await db.select(db.investors).get()).length;
+    final cloudEmail = SupabaseConfig.clientOrNull?.auth.currentUser?.email;
+
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Row(
+                      children: [
+                        AppIconBadge(
+                          icon: Icons.cloud_done_outlined,
+                          color: AppColors.primary,
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'النسخ الاحتياطي السحابي',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    AppRecessedBox(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'الحساب المرتبط',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted(ctx),
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  cloudEmail ?? 'غير متصل بالسحابة',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: cloudEmail != null
+                                        ? AppColors.okColor(ctx)
+                                        : AppColors.dangerColor(ctx),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'آخر نسخة احتياطية',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted(ctx),
+                                ),
+                              ),
+                              Text(
+                                _lastBackupText ?? 'لم يتم النسخ بعد',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 18),
+                          Text(
+                            'البيانات المحفوظة على هذا الجهاز: $batchesCount سبيكة • $txCount عملية • $customersCount عميل • $investorsCount مستثمر',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted(ctx),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'تُحفظ جميع بياناتك (السبائك، المشتريات، المبيعات، الديون، التسويات، والمستثمرين) مرتبطة بحسابك. عند تغيير الهاتف يكفي تسجيل الدخول بنفس الحساب لاستعادة كافة بياناتك.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.5,
+                        color: AppColors.textMuted(ctx),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _syncing || cloudEmail == null
+                          ? null
+                          : () => _runFullBackup(
+                                onUpdated: () {
+                                  if (ctx.mounted) setSheetState(() {});
+                                },
+                              ),
+                      icon: _syncing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.cloud_upload_rounded),
+                      label: Text(
+                        _syncing
+                            ? 'جاري المزامنة...'
+                            : 'حفظ نسخة احتياطية كاملة الآن',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _syncing || cloudEmail == null
+                          ? null
+                          : () => _runRestoreFromCloud(
+                                onUpdated: () {
+                                  if (ctx.mounted) setSheetState(() {});
+                                },
+                              ),
+                      icon: const Icon(Icons.cloud_download_rounded),
+                      label: const Text('استعادة البيانات من السحابة'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _openCurrencyAndPricingSheet() {
     final numFmt = NumberFormat('#,##0.00', 'en_US');
+    final initUnit = ref.read(currencyUnitProvider);
+    final initBase22 = ref.read(base22MruProvider);
+    _manual22kCtrl.text =
+        CurrencyConverter.toDisplay(initBase22, initUnit).toString();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Consumer(
         builder: (ctx, ref, _) {
           final unit = ref.watch(currencyUnitProvider);
-          final source = ref.watch(pricingSourceProvider);
           final base22Mru = ref.watch(base22MruProvider);
           final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
           final base22Disp = CurrencyConverter.toDisplay(base22Mru, unit);
@@ -114,7 +369,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'العملة وتسعير العيار',
+                    'العملة وسعر الغرام اليدوي',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 14),
@@ -139,28 +394,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  SegmentedButton<PricingSource>(
-                    segments: const [
-                      ButtonSegment(
-                        value: PricingSource.api,
-                        label: Text('سعر السوق (API)'),
-                      ),
-                      ButtonSegment(
-                        value: PricingSource.manual,
-                        label: Text('تسعير يدوي'),
-                      ),
-                    ],
-                    selected: {source},
-                    onSelectionChanged: (s) =>
-                        ref.read(pricingSourceProvider.notifier).state = s.first,
-                  ),
-                  const SizedBox(height: 14),
                   AppRecessedBox(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'سعر العيار الحالي',
+                          'سعر الغرام اليدوي الحالي',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textMuted(context),
@@ -178,42 +417,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (source == PricingSource.manual) ...[
-                    TextField(
-                      controller: _manual22kCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      textDirection: TextDirection.ltr,
-                      decoration: InputDecoration(
-                        labelText: 'سعر غرام العيار ($unitCode)',
-                      ),
+                  TextField(
+                    controller: _manual22kCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: 'سعر الغرام يدوياً (عيار 22 - $unitCode)',
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () {
-                        final parsed = Decimal.tryParse(
-                          _manual22kCtrl.text.trim().replaceAll(',', '.'),
-                        );
-                        if (parsed != null && parsed > Decimal.zero) {
-                          ref.read(base22MruProvider.notifier).state =
-                              CurrencyConverter.fromDisplay(parsed, unit);
-                          Navigator.pop(ctx);
-                          _snack('تم تحديث سعر العيار اليدوي.');
-                        }
-                      },
-                      child: const Text('اعتماد السعر اليدوي'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'يمكنك أيضاً تعديل سعر الغرام مباشرةً أثناء كل عملية شراء، وتصفح السعر العالمي من صفحة سعر الذهب العالمي.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted(context),
                     ),
-                  ] else
-                    FilledButton.icon(
-                      onPressed: _refreshingRate
-                          ? null
-                          : () async {
-                              Navigator.pop(ctx);
-                              await _refreshLiveRate();
-                            },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('تحديث السعر العالمي الآن'),
-                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () async {
+                      final parsed = Decimal.tryParse(
+                        _manual22kCtrl.text.trim().replaceAll(',', '.'),
+                      );
+                      if (parsed != null && parsed > Decimal.zero) {
+                        final mru = CurrencyConverter.fromDisplay(parsed, unit);
+                        ref.read(base22MruProvider.notifier).state = mru;
+                        final userKey = ref.read(activeUserKeyProvider);
+                        await ref
+                            .read(secureStorageProvider)
+                            .saveManualBase22Mru(userKey, mru.toString());
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        _snack('تم حفظ سعر الغرام اليدوي.');
+                      }
+                    },
+                    child: const Text('اعتماد السعر اليدوي'),
+                  ),
                 ],
               ),
             ),
@@ -315,7 +554,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _SettingsPillRow(
           icon: Icons.monetization_on_outlined,
           iconColor: AppColors.okColor(context),
-          title: 'العملة وتسعير العيار',
+          title: 'العملة وسعر الغرام اليدوي',
           trailingText: unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
           onTap: _openCurrencyAndPricingSheet,
         ),
@@ -325,7 +564,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           iconColor: AppColors.primary,
           title: 'النسخ الاحتياطي والمزامنة السحابية',
           trailingText: _syncing ? 'جاري...' : null,
-          onTap: _syncing ? null : _syncNow,
+          onTap: _openBackupSheet,
         ),
         const SizedBox(height: 10),
         _SettingsPillRow(

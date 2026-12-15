@@ -17,15 +17,15 @@ enum PricingSource { api, manual }
 final currencyUnitProvider =
     StateProvider<CurrencyUnit>((ref) => CurrencyUnit.mro);
 
-/// مصدر التسعير الحالي (تلقائي API أو يدوي Manual — FR-UI-06).
+/// مصدر التسعير الحالي (يدوي افتراضياً — إدخال سعر الغرام يكون يدوياً).
 final pricingSourceProvider =
-    StateProvider<PricingSource>((ref) => PricingSource.api);
+    StateProvider<PricingSource>((ref) => PricingSource.manual);
 
 /// تفعيل الوضع الداكن (الوضع الفاتح هو الافتراضي).
 final isDarkModeProvider = StateProvider<bool>((ref) => false);
 
-/// سعر غرام عيار 22 بالأوقية الجديدة (MRU).
-/// يبدأ بقيمة افتراضية (5,000 MRU = 50,000 MRO) ويتحدث تلقائياً من Supabase market_rates.
+/// سعر غرام عيار 22 اليدوي بالأوقية الجديدة (MRU).
+/// يبدأ بقيمة افتراضية (5,000 MRU = 50,000 MRO) ويتم تعديله يدوياً من المستخدم فقط.
 final base22MruProvider =
     StateProvider<Decimal>((ref) => Decimal.fromInt(5000));
 
@@ -83,22 +83,16 @@ final marketRateServiceProvider = Provider<MarketRateService>(
   (ref) => const MarketRateService(),
 );
 
-/// أحدث سعر سوق من GoldAPI (مع تحديث تلقائي وحفظ محلي للعمل Offline).
+/// أحدث سعر ذهب عالمي (للتصفح والمتابعة فقط — لا يغيّر سعر الغرام اليدوي للمحل).
 final latestMarketRateProvider = FutureProvider<MarketRateSnapshot?>((ref) async {
   final service = ref.watch(marketRateServiceProvider);
   final storage = ref.watch(secureStorageProvider);
 
-  // تحميل آخر سعر محفوظ محلياً فوراً حتى لا يظهر سعر افتراضي قديم
+  // تحميل آخر سعر عالمي محفوظ محلياً كنسخة احتياطية عند انقطاع الإنترنت
   final local = await service.readLocalCached(storage);
-  if (local != null && ref.read(pricingSourceProvider) == PricingSource.api) {
-    ref.read(base22MruProvider.notifier).state = local.base22kMru;
-  }
 
-  // جلب أو تحديث السعر الحي من GoldAPI عبر Supabase
+  // جلب أو تحديث السعر العالمي الحي من GoldAPI عبر Supabase أو مباشرةً
   final live = await service.fetchOrRefresh(storage: storage);
-  if (live != null && ref.read(pricingSourceProvider) == PricingSource.api) {
-    ref.read(base22MruProvider.notifier).state = live.base22kMru;
-  }
   return live ?? local;
 });
 

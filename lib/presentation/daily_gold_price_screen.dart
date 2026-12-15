@@ -10,7 +10,8 @@ import '../core/providers.dart';
 import '../core/theme.dart';
 import 'widgets/app_surface.dart';
 
-/// صفحة سعر الذهب اليومي:
+/// صفحة سعر الذهب العالمي:
+/// مخصصة لتصفح ومتابعة السعر العالمي للذهب (لا تؤثر على سعر الغرام اليدوي في الشراء).
 /// تبدأ تلقائياً بعيار 24 مع إمكانية تغيير العيار، ورسم بياني أسبوعي لمقارنة الأسعار خلال 7 أيام.
 class DailyGoldPriceScreen extends ConsumerStatefulWidget {
   const DailyGoldPriceScreen({super.key});
@@ -47,13 +48,18 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
       final snapshot = await service.refreshNow();
       if (snapshot != null) {
         await service.saveLocalCache(storage, snapshot);
-        ref.read(base22MruProvider.notifier).state = snapshot.base22kMru;
         ref.invalidate(latestMarketRateProvider);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم تحديث سعر الذهب اليومي بنجاح.')),
+            const SnackBar(content: Text('تم تحديث سعر الذهب العالمي بنجاح.')),
           );
         }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تعذّر جلب السعر العالمي حالياً، تحقق من اتصال الإنترنت.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -91,18 +97,28 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(currencyUnitProvider);
-    final base22Mru = ref.watch(base22MruProvider);
-    final snapshot = ref.watch(latestMarketRateProvider).valueOrNull;
+    final rateAsync = ref.watch(latestMarketRateProvider);
+    final snapshot = rateAsync.valueOrNull;
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
     final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
 
-    final currentKaratPrice = _priceForKarat(base22Mru, _selectedKarat, unit);
-    final series = _buildWeeklySeries(currentKaratPrice);
+    final globalBase22Mru = snapshot?.base22kMru;
+    final currentKaratPrice = globalBase22Mru != null
+        ? _priceForKarat(globalBase22Mru, _selectedKarat, unit)
+        : null;
+    final currentKaratUsd = snapshot != null
+        ? (snapshot.xauUsd.toDouble() / 31.1034768) * (_selectedKarat / 24.0)
+        : null;
+    final series = currentKaratPrice != null
+        ? _buildWeeklySeries(currentKaratPrice)
+        : const <({DateTime date, String label, double price})>[];
     final prices = series.map((e) => e.price).toList();
-    final minPrice = prices.reduce(math.min);
-    final maxPrice = prices.reduce(math.max);
-    final avgPrice = prices.reduce((a, b) => a + b) / prices.length;
-    final weekChangePct = series.first.price > 0
+    final minPrice = prices.isNotEmpty ? prices.reduce(math.min) : 0.0;
+    final maxPrice = prices.isNotEmpty ? prices.reduce(math.max) : 0.0;
+    final avgPrice = prices.isNotEmpty
+        ? prices.reduce((a, b) => a + b) / prices.length
+        : 0.0;
+    final weekChangePct = series.isNotEmpty && series.first.price > 0
         ? ((series.last.price - series.first.price) / series.first.price) * 100
         : 0.0;
 
@@ -121,17 +137,29 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const AppIconBadge(
-                    icon: Icons.show_chart_rounded,
+                    icon: Icons.public_rounded,
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'سعر الذهب اليومي',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'سعر الذهب العالمي',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'لتصفح السعر العالمي للذهب فقط',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted(context),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   GestureDetector(
@@ -163,7 +191,7 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                   const SizedBox(width: 6),
                   AppSquareIconButton(
                     icon: Icons.refresh_rounded,
-                    tooltip: 'تحديث السعر الحي',
+                    tooltip: 'تحديث السعر العالمي',
                     onTap: _refreshing ? null : _refreshRate,
                   ),
                 ],
@@ -172,6 +200,56 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
 
             const SizedBox(height: 14),
 
+            if (snapshot == null || globalBase22Mru == null || currentKaratPrice == null) ...[
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+                child: Column(
+                  children: [
+                    if (rateAsync.isLoading || _refreshing) ...[
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 14),
+                      Text(
+                        'جاري جلب السعر العالمي للذهب...',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMuted(context),
+                        ),
+                      ),
+                    ] else ...[
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 42,
+                        color: AppColors.textMuted(context),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'تعذّر تحميل السعر العالمي حالياً',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'تأكد من اتصال الإنترنت ثم اضغط تحديث لتصفح السعر العالمي.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted(context),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _refreshing ? null : _refreshRate,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('تحديث السعر العالمي'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ] else ...[
             // 2. بطاقة السعر الرئيسي (تبدأ تلقائياً بعيار 24 + محدد العيار)
             AppCard(
               child: Column(
@@ -192,7 +270,7 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'سعر غرام الذهب عيار $_selectedKarat',
+                            'السعر العالمي للغرام عيار $_selectedKarat',
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -200,14 +278,13 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                           ),
                         ],
                       ),
-                      if (snapshot != null)
-                        Text(
-                          'تحديث ${_timeFmt.format(snapshot.updatedAt.toLocal())}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted(context),
-                          ),
+                      Text(
+                        'تحديث ${_timeFmt.format(snapshot.updatedAt.toLocal())}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMuted(context),
                         ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -236,22 +313,24 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                             color: AppColors.textMuted(context),
                           ),
                         ),
-                        if (snapshot != null) ...[
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            alignment: WrapAlignment.center,
-                            children: [
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (currentKaratUsd != null)
                               _MetaPill(
-                                'الأونصة: \$${_intFmt.format(snapshot.xauUsd.toDouble())}',
+                                'بالدولار: \$${_numFmt.format(currentKaratUsd)} / غ',
                               ),
-                              _MetaPill(
-                                'الصرف: ${snapshot.usdToMru.toStringAsFixed(2)} MRU',
-                              ),
-                            ],
-                          ),
-                        ],
+                            _MetaPill(
+                              'الأونصة: \$${_intFmt.format(snapshot.xauUsd.toDouble())}',
+                            ),
+                            _MetaPill(
+                              'الصرف: ${snapshot.usdToMru.toStringAsFixed(2)} MRU',
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -570,7 +649,11 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                               flex: 3,
                               child: Text(
                                 _intFmt.format(
-                                  _priceForKarat(base22Mru, _karats[i], unit),
+                                  _priceForKarat(
+                                    globalBase22Mru,
+                                    _karats[i],
+                                    unit,
+                                  ),
                                 ),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
@@ -583,7 +666,11 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                               flex: 3,
                               child: Text(
                                 _intFmt.format(
-                                  _priceForKarat(base22Mru, _karats[i], unit) *
+                                  _priceForKarat(
+                                        globalBase22Mru,
+                                        _karats[i],
+                                        unit,
+                                      ) *
                                       10,
                                 ),
                                 textAlign: TextAlign.end,
@@ -602,6 +689,7 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                 ],
               ),
             ),
+            ],
           ],
         ),
       ),
