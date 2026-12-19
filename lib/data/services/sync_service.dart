@@ -66,10 +66,15 @@ class SyncService {
         .maybeSingle();
     if (existing == null) {
       final meta = user.userMetadata ?? const <String, dynamic>{};
+      final ownerName = (meta['owner_name'] ??
+              meta['full_name'] ??
+              meta['name'] ??
+              '')
+          .toString();
       await client.from('merchants').insert({
         'id': user.id,
         'shop_name': (meta['shop_name'] ?? '').toString(),
-        'owner_name': (meta['owner_name'] ?? '').toString(),
+        'owner_name': ownerName,
         'phone': meta['phone']?.toString(),
       });
     }
@@ -323,6 +328,33 @@ class SyncService {
         uploadedRecords += localEntries.length;
       }
 
+      // 6. مزامنة الصندوق والمصاريف
+      final localCashbox = await _db.select(_db.cashboxEntries).get();
+      if (localCashbox.isNotEmpty) {
+        try {
+          await client.from('cashbox_entries').upsert(
+            [
+              for (final c in localCashbox)
+                {
+                  'id': c.id,
+                  'merchant_id': merchantId,
+                  'type': c.type,
+                  'amount_mru': c.amountMru.toString(),
+                  'payment_method': c.paymentMethod,
+                  'category': c.category,
+                  'note': c.note,
+                  'reference_tx_id': c.referenceTxId,
+                  'created_at': c.createdAt.toUtc().toIso8601String(),
+                },
+            ],
+            onConflict: 'id',
+          );
+          uploadedRecords += localCashbox.length;
+        } catch (_) {
+          // في حال لم يُطبّق ترحيل cashbox_entries على السحابة بعد، لا نعطّل باقي المزامنة
+        }
+      }
+
       return SyncResult(
         uploadedTransactions: uploadedTx,
         uploadedReceipts: uploadedReceipts,
@@ -399,6 +431,13 @@ class SyncService {
           .from('investor_entries')
           .select()
           .eq('merchant_id', merchantId);
+      List<dynamic> remoteCashbox = const [];
+      try {
+        remoteCashbox = await client
+            .from('cashbox_entries')
+            .select()
+            .eq('merchant_id', merchantId);
+      } catch (_) {}
 
       await _db.transaction(() async {
         for (final row in remoteCustomers) {
@@ -514,6 +553,23 @@ class SyncService {
                         : null,
                   ),
                   note: Value(row['note'] as String?),
+                  createdAt: DateTime.parse(row['created_at'] as String),
+                ),
+              );
+          pulled++;
+        }
+
+        for (final row in remoteCashbox) {
+          await _db.into(_db.cashboxEntries).insertOnConflictUpdate(
+                CashboxEntriesCompanion.insert(
+                  id: row['id'] as String,
+                  type: row['type'] as String,
+                  amountMru: Decimal.parse(row['amount_mru'].toString()),
+                  paymentMethod:
+                      Value((row['payment_method'] as String?) ?? 'CASH'),
+                  category: Value(row['category'] as String?),
+                  note: Value(row['note'] as String?),
+                  referenceTxId: Value(row['reference_tx_id'] as String?),
                   createdAt: DateTime.parse(row['created_at'] as String),
                 ),
               );

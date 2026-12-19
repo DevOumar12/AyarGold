@@ -2757,6 +2757,445 @@ class CustomerSettlementsCompanion extends UpdateCompanion<CustomerSettlement> {
   }
 }
 
+class $CashboxEntriesTable extends CashboxEntries
+    with TableInfo<$CashboxEntriesTable, CashboxEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CashboxEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> amountMru =
+      GeneratedColumn<String>('amount_mru', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($CashboxEntriesTable.$converteramountMru);
+  static const VerificationMeta _paymentMethodMeta =
+      const VerificationMeta('paymentMethod');
+  @override
+  late final GeneratedColumn<String> paymentMethod = GeneratedColumn<String>(
+      'payment_method', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('CASH'));
+  static const VerificationMeta _categoryMeta =
+      const VerificationMeta('category');
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+      'category', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _referenceTxIdMeta =
+      const VerificationMeta('referenceTxId');
+  @override
+  late final GeneratedColumn<String> referenceTxId = GeneratedColumn<String>(
+      'reference_tx_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        type,
+        amountMru,
+        paymentMethod,
+        category,
+        note,
+        referenceTxId,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cashbox_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<CashboxEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('payment_method')) {
+      context.handle(
+          _paymentMethodMeta,
+          paymentMethod.isAcceptableOrUnknown(
+              data['payment_method']!, _paymentMethodMeta));
+    }
+    if (data.containsKey('category')) {
+      context.handle(_categoryMeta,
+          category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('reference_tx_id')) {
+      context.handle(
+          _referenceTxIdMeta,
+          referenceTxId.isAcceptableOrUnknown(
+              data['reference_tx_id']!, _referenceTxIdMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CashboxEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CashboxEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      amountMru: $CashboxEntriesTable.$converteramountMru.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}amount_mru'])!),
+      paymentMethod: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payment_method'])!,
+      category: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category']),
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      referenceTxId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reference_tx_id']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $CashboxEntriesTable createAlias(String alias) {
+    return $CashboxEntriesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converteramountMru =
+      const DecimalConverter();
+}
+
+class CashboxEntry extends DataClass implements Insertable<CashboxEntry> {
+  final String id;
+
+  /// CAPITAL_IN (+رأس مال) | CAPITAL_OUT (-سحب) | GOLD_BUY (-شراء ذهب) | GOLD_SELL (+بيع سبيكة) | EXPENSE (-مصروف) | DEBT_REPAY_OUT (-سداد دين) | DEBT_REPAY_IN (+تحصيل دين)
+  final String type;
+  final Decimal amountMru;
+  final String paymentMethod;
+  final String? category;
+  final String? note;
+  final String? referenceTxId;
+  final DateTime createdAt;
+  const CashboxEntry(
+      {required this.id,
+      required this.type,
+      required this.amountMru,
+      required this.paymentMethod,
+      this.category,
+      this.note,
+      this.referenceTxId,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['type'] = Variable<String>(type);
+    {
+      map['amount_mru'] = Variable<String>(
+          $CashboxEntriesTable.$converteramountMru.toSql(amountMru));
+    }
+    map['payment_method'] = Variable<String>(paymentMethod);
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || referenceTxId != null) {
+      map['reference_tx_id'] = Variable<String>(referenceTxId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CashboxEntriesCompanion toCompanion(bool nullToAbsent) {
+    return CashboxEntriesCompanion(
+      id: Value(id),
+      type: Value(type),
+      amountMru: Value(amountMru),
+      paymentMethod: Value(paymentMethod),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      referenceTxId: referenceTxId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(referenceTxId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CashboxEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CashboxEntry(
+      id: serializer.fromJson<String>(json['id']),
+      type: serializer.fromJson<String>(json['type']),
+      amountMru: serializer.fromJson<Decimal>(json['amountMru']),
+      paymentMethod: serializer.fromJson<String>(json['paymentMethod']),
+      category: serializer.fromJson<String?>(json['category']),
+      note: serializer.fromJson<String?>(json['note']),
+      referenceTxId: serializer.fromJson<String?>(json['referenceTxId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'type': serializer.toJson<String>(type),
+      'amountMru': serializer.toJson<Decimal>(amountMru),
+      'paymentMethod': serializer.toJson<String>(paymentMethod),
+      'category': serializer.toJson<String?>(category),
+      'note': serializer.toJson<String?>(note),
+      'referenceTxId': serializer.toJson<String?>(referenceTxId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CashboxEntry copyWith(
+          {String? id,
+          String? type,
+          Decimal? amountMru,
+          String? paymentMethod,
+          Value<String?> category = const Value.absent(),
+          Value<String?> note = const Value.absent(),
+          Value<String?> referenceTxId = const Value.absent(),
+          DateTime? createdAt}) =>
+      CashboxEntry(
+        id: id ?? this.id,
+        type: type ?? this.type,
+        amountMru: amountMru ?? this.amountMru,
+        paymentMethod: paymentMethod ?? this.paymentMethod,
+        category: category.present ? category.value : this.category,
+        note: note.present ? note.value : this.note,
+        referenceTxId:
+            referenceTxId.present ? referenceTxId.value : this.referenceTxId,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  CashboxEntry copyWithCompanion(CashboxEntriesCompanion data) {
+    return CashboxEntry(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      amountMru: data.amountMru.present ? data.amountMru.value : this.amountMru,
+      paymentMethod: data.paymentMethod.present
+          ? data.paymentMethod.value
+          : this.paymentMethod,
+      category: data.category.present ? data.category.value : this.category,
+      note: data.note.present ? data.note.value : this.note,
+      referenceTxId: data.referenceTxId.present
+          ? data.referenceTxId.value
+          : this.referenceTxId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CashboxEntry(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('amountMru: $amountMru, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('category: $category, ')
+          ..write('note: $note, ')
+          ..write('referenceTxId: $referenceTxId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, type, amountMru, paymentMethod, category,
+      note, referenceTxId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CashboxEntry &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.amountMru == this.amountMru &&
+          other.paymentMethod == this.paymentMethod &&
+          other.category == this.category &&
+          other.note == this.note &&
+          other.referenceTxId == this.referenceTxId &&
+          other.createdAt == this.createdAt);
+}
+
+class CashboxEntriesCompanion extends UpdateCompanion<CashboxEntry> {
+  final Value<String> id;
+  final Value<String> type;
+  final Value<Decimal> amountMru;
+  final Value<String> paymentMethod;
+  final Value<String?> category;
+  final Value<String?> note;
+  final Value<String?> referenceTxId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CashboxEntriesCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amountMru = const Value.absent(),
+    this.paymentMethod = const Value.absent(),
+    this.category = const Value.absent(),
+    this.note = const Value.absent(),
+    this.referenceTxId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CashboxEntriesCompanion.insert({
+    required String id,
+    required String type,
+    required Decimal amountMru,
+    this.paymentMethod = const Value.absent(),
+    this.category = const Value.absent(),
+    this.note = const Value.absent(),
+    this.referenceTxId = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        type = Value(type),
+        amountMru = Value(amountMru),
+        createdAt = Value(createdAt);
+  static Insertable<CashboxEntry> custom({
+    Expression<String>? id,
+    Expression<String>? type,
+    Expression<String>? amountMru,
+    Expression<String>? paymentMethod,
+    Expression<String>? category,
+    Expression<String>? note,
+    Expression<String>? referenceTxId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (amountMru != null) 'amount_mru': amountMru,
+      if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (category != null) 'category': category,
+      if (note != null) 'note': note,
+      if (referenceTxId != null) 'reference_tx_id': referenceTxId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CashboxEntriesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? type,
+      Value<Decimal>? amountMru,
+      Value<String>? paymentMethod,
+      Value<String?>? category,
+      Value<String?>? note,
+      Value<String?>? referenceTxId,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return CashboxEntriesCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      amountMru: amountMru ?? this.amountMru,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      category: category ?? this.category,
+      note: note ?? this.note,
+      referenceTxId: referenceTxId ?? this.referenceTxId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (amountMru.present) {
+      map['amount_mru'] = Variable<String>(
+          $CashboxEntriesTable.$converteramountMru.toSql(amountMru.value));
+    }
+    if (paymentMethod.present) {
+      map['payment_method'] = Variable<String>(paymentMethod.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (referenceTxId.present) {
+      map['reference_tx_id'] = Variable<String>(referenceTxId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CashboxEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('amountMru: $amountMru, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('category: $category, ')
+          ..write('note: $note, ')
+          ..write('referenceTxId: $referenceTxId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2769,6 +3208,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $InvestorEntriesTable(this);
   late final $CustomerSettlementsTable customerSettlements =
       $CustomerSettlementsTable(this);
+  late final $CashboxEntriesTable cashboxEntries = $CashboxEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2780,7 +3220,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         paymentSplits,
         investors,
         investorEntries,
-        customerSettlements
+        customerSettlements,
+        cashboxEntries
       ];
 }
 
@@ -5130,6 +5571,233 @@ typedef $$CustomerSettlementsTableProcessedTableManager = ProcessedTableManager<
     (CustomerSettlement, $$CustomerSettlementsTableReferences),
     CustomerSettlement,
     PrefetchHooks Function({bool customerId})>;
+typedef $$CashboxEntriesTableCreateCompanionBuilder = CashboxEntriesCompanion
+    Function({
+  required String id,
+  required String type,
+  required Decimal amountMru,
+  Value<String> paymentMethod,
+  Value<String?> category,
+  Value<String?> note,
+  Value<String?> referenceTxId,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$CashboxEntriesTableUpdateCompanionBuilder = CashboxEntriesCompanion
+    Function({
+  Value<String> id,
+  Value<String> type,
+  Value<Decimal> amountMru,
+  Value<String> paymentMethod,
+  Value<String?> category,
+  Value<String?> note,
+  Value<String?> referenceTxId,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$CashboxEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CashboxEntriesTable> {
+  $$CashboxEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amountMru =>
+      $composableBuilder(
+          column: $table.amountMru,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get referenceTxId => $composableBuilder(
+      column: $table.referenceTxId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$CashboxEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CashboxEntriesTable> {
+  $$CashboxEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get amountMru => $composableBuilder(
+      column: $table.amountMru, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get referenceTxId => $composableBuilder(
+      column: $table.referenceTxId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CashboxEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CashboxEntriesTable> {
+  $$CashboxEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get amountMru =>
+      $composableBuilder(column: $table.amountMru, builder: (column) => column);
+
+  GeneratedColumn<String> get paymentMethod => $composableBuilder(
+      column: $table.paymentMethod, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get referenceTxId => $composableBuilder(
+      column: $table.referenceTxId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CashboxEntriesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CashboxEntriesTable,
+    CashboxEntry,
+    $$CashboxEntriesTableFilterComposer,
+    $$CashboxEntriesTableOrderingComposer,
+    $$CashboxEntriesTableAnnotationComposer,
+    $$CashboxEntriesTableCreateCompanionBuilder,
+    $$CashboxEntriesTableUpdateCompanionBuilder,
+    (
+      CashboxEntry,
+      BaseReferences<_$AppDatabase, $CashboxEntriesTable, CashboxEntry>
+    ),
+    CashboxEntry,
+    PrefetchHooks Function()> {
+  $$CashboxEntriesTableTableManager(
+      _$AppDatabase db, $CashboxEntriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CashboxEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CashboxEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CashboxEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<Decimal> amountMru = const Value.absent(),
+            Value<String> paymentMethod = const Value.absent(),
+            Value<String?> category = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            Value<String?> referenceTxId = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CashboxEntriesCompanion(
+            id: id,
+            type: type,
+            amountMru: amountMru,
+            paymentMethod: paymentMethod,
+            category: category,
+            note: note,
+            referenceTxId: referenceTxId,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String type,
+            required Decimal amountMru,
+            Value<String> paymentMethod = const Value.absent(),
+            Value<String?> category = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            Value<String?> referenceTxId = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CashboxEntriesCompanion.insert(
+            id: id,
+            type: type,
+            amountMru: amountMru,
+            paymentMethod: paymentMethod,
+            category: category,
+            note: note,
+            referenceTxId: referenceTxId,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$CashboxEntriesTable, CashboxEntry>(table),
+                    BaseReferences<_$AppDatabase, $CashboxEntriesTable,
+                        CashboxEntry>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CashboxEntriesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CashboxEntriesTable,
+    CashboxEntry,
+    $$CashboxEntriesTableFilterComposer,
+    $$CashboxEntriesTableOrderingComposer,
+    $$CashboxEntriesTableAnnotationComposer,
+    $$CashboxEntriesTableCreateCompanionBuilder,
+    $$CashboxEntriesTableUpdateCompanionBuilder,
+    (
+      CashboxEntry,
+      BaseReferences<_$AppDatabase, $CashboxEntriesTable, CashboxEntry>
+    ),
+    CashboxEntry,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5148,4 +5816,6 @@ class $AppDatabaseManager {
       $$InvestorEntriesTableTableManager(_db, _db.investorEntries);
   $$CustomerSettlementsTableTableManager get customerSettlements =>
       $$CustomerSettlementsTableTableManager(_db, _db.customerSettlements);
+  $$CashboxEntriesTableTableManager get cashboxEntries =>
+      $$CashboxEntriesTableTableManager(_db, _db.cashboxEntries);
 }

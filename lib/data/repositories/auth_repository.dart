@@ -1,40 +1,25 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase_config.dart';
 import '../services/secure_storage_service.dart';
 
-enum OtpChannel { email, sms }
-
-enum OtpPurpose { signup, resetPassword, login }
-
-extension on OtpChannel {
-  String get apiValue => this == OtpChannel.email ? 'EMAIL' : 'SMS';
-}
-
-extension on OtpPurpose {
-  String get apiValue => switch (this) {
-        OtpPurpose.signup => 'SIGNUP',
-        OtpPurpose.resetPassword => 'RESET_PASSWORD',
-        OtpPurpose.login => 'LOGIN',
-      };
-}
-
 class AuthFailure implements Exception {
-  const AuthFailure(this.message, {this.retryAfterSeconds, this.remainingAttempts});
+  const AuthFailure(this.message);
 
   final String message;
-  final int? retryAfterSeconds;
-  final int? remainingAttempts;
 
   @override
   String toString() => message;
 }
 
-/// مستودع المصادقة والربط مع Supabase Auth ودوال Brevo OTP (FR-UI-01, FR-CM-01).
+/// مستودع المصادقة والربط مع Supabase Auth (البريد الإلكتروني، Google / Gmail، و Apple / iCloud).
 class AuthRepository {
   AuthRepository(this._secureStorage);
 
   final SecureStorageService _secureStorage;
+
+  static const String _oauthRedirectUrl = 'io.ayargold.app://login-callback';
 
   SupabaseClient get _client {
     final c = SupabaseConfig.clientOrNull;
@@ -76,7 +61,7 @@ class AuthRepository {
     }
   }
 
-  Future<User> signUp({
+  Future<({User user, bool hasSession})> signUp({
     required String email,
     required String password,
     required String shopName,
@@ -101,85 +86,57 @@ class AuthRepository {
         await _secureStorage.saveSessionToken(res.session!.accessToken);
       }
       await _secureStorage.saveLastEmail(email.trim());
-      return user;
+      return (user: user, hasSession: res.session != null);
     } on AuthException catch (e) {
       throw AuthFailure(_localizeAuthError(e.message));
     }
   }
 
-  /// إرسال رمز OTP من 6 أرقام عبر Brevo Edge Function (صالح لـ 3 دقائق).
-  Future<int> sendOtp({
-    required String recipient,
-    required OtpChannel channel,
-    required OtpPurpose purpose,
-    String? userId,
-  }) async {
+  /// تسجيل الدخول أو إنشاء الحساب عبر Gmail (Google OAuth).
+  Future<void> signInWithGoogle() async {
     try {
-      final res = await _client.functions.invoke(
-        'send-otp',
-        body: {
-          'recipient': recipient.trim(),
-          'channel': channel.apiValue,
-          'purpose': purpose.apiValue,
-          if (userId != null) 'user_id': userId,
-        },
+      final ok = await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kIsWeb ? null : _oauthRedirectUrl,
+        authScreenLaunchMode: LaunchMode.externalApplication,
       );
-      final data = res.data is Map<String, dynamic>
-          ? res.data as Map<String, dynamic>
-          : <String, dynamic>{};
-
-      if (res.status >= 400) {
-        throw AuthFailure(
-          (data['error'] as String?) ?? 'تعذّر إرسال رمز التحقق.',
-          retryAfterSeconds: data['retry_after_seconds'] as int?,
-        );
+      if (!ok) {
+        throw const AuthFailure('تعذّر فتح صفحة تسجيل الدخول عبر Google.');
       }
-      return (data['expires_in_seconds'] as int?) ?? 180;
-    } on FunctionException catch (e) {
-      final details = e.details is Map ? e.details as Map : null;
-      throw AuthFailure(
-        (details?['error'] as String?) ?? 'تعذّر الاتصال بخدمة التحقق.',
-        retryAfterSeconds: details?['retry_after_seconds'] as int?,
-      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_localizeAuthError(e.message));
     }
   }
 
-  /// التحقق من رمز OTP عبر Edge Function (بحد أقصى 3 محاولات).
-  Future<bool> verifyOtp({
-    required String recipient,
-    required OtpPurpose purpose,
-    required String code,
-  }) async {
+  /// تسجيل الدخول أو إنشاء الحساب عبر iCloud (Apple OAuth).
+  Future<void> signInWithApple() async {
     try {
-      final res = await _client.functions.invoke(
-        'verify-otp',
-        body: {
-          'recipient': recipient.trim(),
-          'purpose': purpose.apiValue,
-          'code': code.trim(),
-        },
+      final ok = await _client.auth.signInWithOAuth(
+        OAuthProvider.apple,
+        redirectTo: kIsWeb ? null : _oauthRedirectUrl,
+        authScreenLaunchMode: LaunchMode.externalApplication,
       );
-      final data = res.data is Map<String, dynamic>
-          ? res.data as Map<String, dynamic>
-          : <String, dynamic>{};
-
-      if (res.status >= 400) {
-        throw AuthFailure(
-          (data['error'] as String?) ?? 'رمز التحقق غير صحيح.',
-          remainingAttempts: data['remaining_attempts'] as int?,
-        );
+      if (!ok) {
+        throw const AuthFailure('تعذّر فتح صفحة تسجيل الدخول عبر Apple / iCloud.');
       }
-      return data['verified'] == true;
-    } on FunctionException catch (e) {
-      final details = e.details is Map ? e.details as Map : null;
-      throw AuthFailure(
-        (details?['error'] as String?) ?? 'فشل التحقق من الرمز.',
-        remainingAttempts: details?['remaining_attempts'] as int?,
-      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_localizeAuthError(e.message));
     }
   }
 
-  /// تحديث كلمة المرور وإنهاء كافة الجلسات الأخرى (SRS 4.2).
+  /// إرسال رابط استعادة كلمة المرور عبر Supabase Auth بدون OTP.
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: kIsWeb ? null : _oauthRedirectUrl,
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_localizeAuthError(e.message));
+    }
+  }
+
+  /// تحديث كلمة المرور وإنهاء كافة الجلسات الأخرى.
   Future<void> updatePasswordAndRevokeOthers(String newPassword) async {
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
@@ -200,13 +157,16 @@ class AuthRepository {
       return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
     }
     if (lower.contains('email not confirmed')) {
-      return 'لم يتم تأكيد البريد الإلكتروني بعد.';
+      return 'يرجى تأكيد البريد الإلكتروني من رسالتك الواردة.';
     }
     if (lower.contains('already registered') || lower.contains('already exists')) {
       return 'هذا البريد الإلكتروني مسجل مسبقاً.';
     }
+    if (lower.contains('provider is not enabled')) {
+      return 'مزود تسجيل الدخول غير مفعّل في إعدادات Supabase بعد.';
+    }
     if (lower.contains('password')) {
-      return 'كلمة المرور ضعيفة، يجب أن لا تقل عن 8 أحرف.';
+      return 'كلمة المرور ضعيفة، يجب أن لا تقل عن 6 أحرف.';
     }
     return raw;
   }

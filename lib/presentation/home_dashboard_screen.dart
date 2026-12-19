@@ -11,6 +11,7 @@ import '../core/supabase_config.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import 'account_profile_screen.dart';
+import 'cashbox_screen.dart';
 import 'daily_gold_price_screen.dart';
 import 'investors_screen.dart';
 import 'purchases_sessions_screen.dart';
@@ -118,7 +119,12 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
     if (profile.shopName.isNotEmpty) return profile.shopName;
     final user = SupabaseConfig.clientOrNull?.auth.currentUser;
     final meta = user?.userMetadata;
-    final full = (meta?['owner_name'] ?? meta?['shop_name'])?.toString().trim();
+    final full = (meta?['owner_name'] ??
+            meta?['full_name'] ??
+            meta?['name'] ??
+            meta?['shop_name'])
+        ?.toString()
+        .trim();
     if (full != null && full.isNotEmpty) return full;
     final email = user?.email ?? localEmail;
     if (email != null && email.contains('@')) {
@@ -457,6 +463,96 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
 
             const SizedBox(height: 16),
 
+            // 2.5 بطاقة الصندوق ورأس المال والمصاريف
+            StreamBuilder<List<CashboxEntry>>(
+              stream: db.watchCashboxEntries(),
+              builder: (context, cbSnap) {
+                final cbEntries = cbSnap.data ?? const <CashboxEntry>[];
+                final balanceMru = computeCashboxBalance(cbEntries);
+                final balanceDisp =
+                    CurrencyConverter.toDisplay(balanceMru, unit);
+                final isPositive = balanceMru >= Decimal.zero;
+
+                return AppCard(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CashboxScreen(),
+                    ),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      const AppIconBadge(
+                        icon: Icons.account_balance_wallet_rounded,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'الصندوق (رأس المال)',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'إدارة رأس المال، المشتريات، المبيعات والمصاريف',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textMuted(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _hideSummary
+                                ? '••••••'
+                                : _numFmt.format(balanceDisp.toDouble()),
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: isPositive
+                                  ? AppColors.okColor(context)
+                                  : AppColors.dangerColor(context),
+                            ),
+                          ),
+                          Text(
+                            unitCode,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textMuted(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_left_rounded,
+                        size: 20,
+                        color: AppColors.textMuted(context),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 16),
+
             // 3. بطاقة الوصول السريع
             AppCard(
               child: Column(
@@ -497,12 +593,12 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                       children: [
                         Expanded(
                           child: AppDashedCard(
-                            icon: Icons.shopping_bag_outlined,
-                            label: 'المشتريات',
+                            icon: Icons.account_balance_wallet_outlined,
+                            label: 'الصندوق والمصاريف',
                             highlight: true,
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const PurchasesSessionsScreen(),
+                                builder: (_) => const CashboxScreen(),
                               ),
                             ),
                           ),
@@ -510,11 +606,11 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: AppDashedCard(
-                            icon: Icons.sell_outlined,
-                            label: 'المبيعات والأرباح',
+                            icon: Icons.shopping_bag_outlined,
+                            label: 'المشتريات',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const SalesScreen(),
+                                builder: (_) => const PurchasesSessionsScreen(),
                               ),
                             ),
                           ),
@@ -526,6 +622,18 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                       children: [
                         Expanded(
                           child: AppDashedCard(
+                            icon: Icons.sell_outlined,
+                            label: 'المبيعات والأرباح',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SalesScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppDashedCard(
                             icon: Icons.handshake_outlined,
                             label: 'المستثمرين',
                             onTap: () => Navigator.of(context).push(
@@ -535,7 +643,11 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
                         Expanded(
                           child: AppDashedCard(
                             icon: Icons.public_rounded,

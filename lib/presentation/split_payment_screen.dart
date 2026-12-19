@@ -392,7 +392,7 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${widget.weightGrams} غ • عيار ${widget.measuredKarat}',
+                        '${widget.weightGrams} غ',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,

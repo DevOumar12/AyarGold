@@ -9,7 +9,7 @@ import '../widgets/app_surface.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 
-/// شاشة تسجيل الدخول بتصميم ذهبي عصري متناسق مع الوضعين الفاتح والداكن.
+/// شاشة تسجيل الدخول بتصميم ذهبي عصري مع دعم الدخول عبر Gmail (Google) و iCloud (Apple).
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.onAuthenticated});
 
@@ -26,6 +26,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   bool _obscure = true;
   bool _loading = false;
+  bool _oauthLoading = false;
   bool _biometricReady = false;
   String? _error;
 
@@ -97,6 +98,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _signInWithProvider({required bool isGoogle}) async {
+    setState(() {
+      _oauthLoading = true;
+      _error = null;
+    });
+    try {
+      ref.read(merchantProfileProvider.notifier).state =
+          const MerchantProfileState();
+      if (SupabaseConfig.isInitialized) {
+        final repo = ref.read(authRepositoryProvider);
+        if (isGoogle) {
+          await repo.signInWithGoogle();
+        } else {
+          await repo.signInWithApple();
+        }
+      } else {
+        final fallbackEmail =
+            isGoogle ? 'google_user@gmail.com' : 'apple_user@icloud.com';
+        final storage = ref.read(secureStorageProvider);
+        await storage.saveLastEmail(fallbackEmail);
+        await storage.saveSessionToken('local_session');
+        ref.read(localActiveEmailProvider.notifier).state = fallbackEmail;
+        ref.invalidate(activeUserKeyProvider);
+        ref.invalidate(appDatabaseProvider);
+        if (!mounted) return;
+        ref.read(localAuthenticatedProvider.notifier).state = true;
+        widget.onAuthenticated?.call();
+      }
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _oauthLoading = false);
+    }
+  }
+
   Future<void> _unlockWithBiometric() async {
     final ok = await ref.read(biometricServiceProvider).authenticate();
     if (!mounted) return;
@@ -123,6 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final busy = _loading || _oauthLoading;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -135,15 +174,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. الشعار (كبير وشفاف بدون إطار أو خلفية بيضاء)
+                    // 1. الشعار
                     Center(
                       child: Image.asset(
                         'assets/images/logo_transparent.png',
-                        height: 126,
+                        height: 118,
                         fit: BoxFit.contain,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     const Text(
                       'مرحباً بعودتك',
                       textAlign: TextAlign.center,
@@ -154,16 +193,72 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'سجّل الدخول لإدارة حسابات ومبيعات الذهب',
+                      'سجّل الدخول أو أنشئ حسابك عبر Gmail أو iCloud',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textMuted(context),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
-                    // 2. بطاقة النموذج
+                    // 2. بطاقة الدخول السريع عبر Gmail و iCloud
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _OAuthButton(
+                            label: 'المتابعة عبر Gmail (Google)',
+                            icon: Icons.g_mobiledata_rounded,
+                            iconSize: 28,
+                            busy: _oauthLoading,
+                            onPressed: busy
+                                ? null
+                                : () => _signInWithProvider(isGoogle: true),
+                          ),
+                          const SizedBox(height: 10),
+                          _OAuthButton(
+                            label: 'المتابعة عبر iCloud (Apple)',
+                            icon: Icons.apple_rounded,
+                            iconSize: 22,
+                            isApple: true,
+                            busy: _oauthLoading,
+                            onPressed: busy
+                                ? null
+                                : () => _signInWithProvider(isGoogle: false),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Divider(color: AppColors.cardBorder(context)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'أو بالبريد الإلكتروني',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted(context),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Divider(color: AppColors.cardBorder(context)),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // 3. بطاقة النموذج
                     AppCard(
                       padding: const EdgeInsets.all(20),
                       child: Column(
@@ -273,7 +368,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ],
                             ),
                             child: FilledButton(
-                              onPressed: _loading ? null : _submit,
+                              onPressed: busy ? null : _submit,
                               child: _loading
                                   ? const SizedBox(
                                       height: 22,
@@ -303,7 +398,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                     const SizedBox(height: 18),
 
-                    // 3. رابط إنشاء حساب جديد
+                    // 4. رابط إنشاء حساب جديد
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -337,6 +432,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _OAuthButton extends StatelessWidget {
+  const _OAuthButton({
+    required this.label,
+    required this.icon,
+    required this.iconSize,
+    required this.onPressed,
+    this.isApple = false,
+    this.busy = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final double iconSize;
+  final VoidCallback? onPressed;
+  final bool isApple;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isApple
+        ? (isDark ? Colors.white : const Color(0xFF111318))
+        : AppColors.recessedBg(context);
+    final fg = isApple
+        ? (isDark ? const Color(0xFF111318) : Colors.white)
+        : Theme.of(context).colorScheme.onSurface;
+
+    return SizedBox(
+      height: 50,
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          backgroundColor: bg,
+          foregroundColor: fg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: isApple
+                ? BorderSide.none
+                : BorderSide(color: AppColors.cardBorder(context)),
+          ),
+        ),
+        child: busy
+            ? SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: iconSize, color: fg),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

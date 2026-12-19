@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_ayar/data/database.dart';
 import 'package:gold_ayar/domain/gold_calculator.dart';
+import 'package:gold_ayar/presentation/cashbox_screen.dart';
 
 /// اختبارات تكامل قاعدة Drift والعمل دون إنترنت (SRS القسم 10.1):
 /// - تسجيل 50 عملية متتالية بدون إنترنت دون فقدان أو تكرار
@@ -166,5 +167,73 @@ void main() {
     final closed = batches.single;
     expect(closed.status, 'CLOSED');
     expect(closed.salePriceMru! - totalCost, Decimal.fromInt(75000));
+  });
+
+  test('الصندوق: إيداع رأس المال وخصم الشراء وإضافة بيع السبيكة وخصم المصاريف', () async {
+    // 1. إيداع رأس مال 1,000,000 MRU
+    await db.addCashboxEntry(
+      id: 'cb-cap-1',
+      type: 'CAPITAL_IN',
+      amountMru: Decimal.fromInt(1000000),
+      category: 'إيداع رأس مال',
+    );
+
+    // 2. إنشاء سبيكة وشراء ذهب بمبلغ 300,000 MRU نقداً
+    await db.createBatch(
+      id: 'batch-cb',
+      name: 'السبيكة 0001',
+      targetGrams: Decimal.fromInt(500),
+    );
+    await db.savePurchase(
+      tx: TransactionsCompanion.insert(
+        id: 'tx-cb-buy',
+        batchId: 'batch-cb',
+        type: 'BUY',
+        weightGrams: Decimal.fromInt(60),
+        measuredKarat: Decimal.fromInt(22),
+        base22Mru: Decimal.fromInt(5000),
+        totalMru: Decimal.fromInt(300000),
+        createdAt: DateTime.now(),
+      ),
+      splits: [
+        PaymentSplitsCompanion.insert(
+          id: 'sp-cb-buy',
+          transactionId: 'tx-cb-buy',
+          method: 'CASH',
+          amountMru: Decimal.fromInt(300000),
+        ),
+      ],
+    );
+
+    var entries = await db.watchCashboxEntries().first;
+    expect(computeCashboxBalance(entries), Decimal.fromInt(700000));
+
+    // 3. بيع السبيكة بمبلغ 350,000 MRU نقداً -> يضاف للصندوق
+    await db.sellOperations(
+      buyTransactionIds: const ['tx-cb-buy'],
+      sellTransactionId: 'tx-cb-sell',
+      batchId: 'batch-cb',
+      totalWeightGrams: Decimal.fromInt(60),
+      weightedKarat: Decimal.fromInt(22),
+      base22Mru: Decimal.fromInt(5000),
+      salePriceMru: Decimal.fromInt(350000),
+      totalCostMru: Decimal.fromInt(300000),
+      paymentMethod: 'CASH',
+      splitId: 'sp-cb-sell',
+    );
+
+    entries = await db.watchCashboxEntries().first;
+    expect(computeCashboxBalance(entries), Decimal.fromInt(1050000));
+
+    // 4. إضافة مصروف 25,000 MRU -> يخصم من الصندوق
+    await db.addCashboxEntry(
+      id: 'cb-exp-1',
+      type: 'EXPENSE',
+      amountMru: Decimal.fromInt(25000),
+      category: 'إيجار المحل',
+    );
+
+    entries = await db.watchCashboxEntries().first;
+    expect(computeCashboxBalance(entries), Decimal.fromInt(1025000));
   });
 }

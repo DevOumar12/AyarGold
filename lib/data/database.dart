@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 part 'database.g.dart';
 
@@ -108,6 +109,20 @@ class CustomerSettlements extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class CashboxEntries extends Table {
+  TextColumn get id => text()();
+  /// CAPITAL_IN (+رأس مال) | CAPITAL_OUT (-سحب) | GOLD_BUY (-شراء ذهب) | GOLD_SELL (+بيع سبيكة) | EXPENSE (-مصروف) | DEBT_REPAY_OUT (-سداد دين) | DEBT_REPAY_IN (+تحصيل دين)
+  TextColumn get type => text()();
+  TextColumn get amountMru => text().map(const DecimalConverter())();
+  TextColumn get paymentMethod => text().withDefault(const Constant('CASH'))();
+  TextColumn get category => text().nullable()();
+  TextColumn get note => text().nullable()();
+  TextColumn get referenceTxId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(tables: [
   Customers,
   GoldBatches,
@@ -116,15 +131,18 @@ class CustomerSettlements extends Table {
   Investors,
   InvestorEntries,
   CustomerSettlements,
+  CashboxEntries,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e, {this.userScope = 'default'});
+
+  static const _uuid = Uuid();
 
   /// معرّف الحساب المالك لقاعدة البيانات الحالية لمنع أي تداخل بين الحسابات.
   final String userScope;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -137,10 +155,13 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.createTable(customerSettlements);
           }
+          if (from < 4) {
+            await m.createTable(cashboxEntries);
+          }
         },
       );
 
-  /// حفظ عملية شراء + تقسيم الدفع + تحديث رصيد العميل في معاملة ACID واحدة.
+  /// حفظ عملية شراء + تقسيم الدفع + تحديث رصيد العميل + الخصم التلقائي من الصندوق في معاملة ACID واحدة.
   Future<void> savePurchase({
     required TransactionsCompanion tx,
     required List<PaymentSplitsCompanion> splits,
@@ -161,6 +182,28 @@ class AppDatabase extends _$AppDatabase {
           CustomersCompanion(
             balanceMru: Value(c.balanceMru - effectiveDebt),
             updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+      // خصم المبلغ المدفوع فعلياً من الصندوق تلقائياً
+      final totalMru = tx.totalMru.value;
+      final paidNowMru = totalMru - effectiveDebt;
+      if (paidNowMru > Decimal.zero) {
+        final primaryMethod = splits
+                .where((s) => s.method.value != 'DEBT')
+                .map((s) => s.method.value)
+                .firstOrNull ??
+            'CASH';
+        await into(cashboxEntries).insert(
+          CashboxEntriesCompanion.insert(
+            id: _uuid.v4(),
+            type: 'GOLD_BUY',
+            amountMru: paidNowMru,
+            paymentMethod: Value(primaryMethod),
+            category: const Value('شراء ذهب'),
+            note: Value('شراء ${tx.weightGrams.value} غ'),
+            referenceTxId: Value(tx.id.value),
+            createdAt: tx.createdAt.value,
           ),
         );
       }
@@ -322,6 +365,21 @@ class AppDatabase extends _$AppDatabase {
           updatedAt: Value(DateTime.now()),
         ),
       );
+      // تسجيل أثر سداد الدين على الصندوق
+      if (amountMru > Decimal.zero) {
+        final isSellRepay = txRow.type == 'SELL';
+        await into(cashboxEntries).insert(
+          CashboxEntriesCompanion.insert(
+            id: _uuid.v4(),
+            type: isSellRepay ? 'DEBT_REPAY_IN' : 'DEBT_REPAY_OUT',
+            amountMru: amountMru,
+            paymentMethod: Value(paymentMethod),
+            category: Value(isSellRepay ? 'تحصيل دين بيع' : 'سداد دين شراء'),
+            referenceTxId: Value(transactionId),
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
     });
   }
 
@@ -380,6 +438,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
       // إذا كان البيع آجلاً (دين)، يضاف المبلغ إلى رصيد المشتري
+      // وإلا يُضاف مبلغ البيع تلقائياً إلى الصندوق
       if (buyerCustomerId != null && paymentMethod == 'DEBT') {
         final c = await (select(customers)
               ..where((t) => t.id.equals(buyerCustomerId)))
@@ -389,6 +448,19 @@ class AppDatabase extends _$AppDatabase {
           CustomersCompanion(
             balanceMru: Value(c.balanceMru + salePriceMru),
             updatedAt: Value(DateTime.now()),
+          ),
+        );
+      } else if (paymentMethod != 'DEBT' && salePriceMru > Decimal.zero) {
+        await into(cashboxEntries).insert(
+          CashboxEntriesCompanion.insert(
+            id: _uuid.v4(),
+            type: 'GOLD_SELL',
+            amountMru: salePriceMru,
+            paymentMethod: Value(paymentMethod),
+            category: const Value('بيع سبيكة'),
+            note: Value('بيع سبيكة (${totalWeightGrams.toStringAsFixed(2)} غ)'),
+            referenceTxId: Value(sellTransactionId),
+            createdAt: DateTime.now(),
           ),
         );
       }
@@ -714,6 +786,42 @@ class AppDatabase extends _$AppDatabase {
       );
     });
   }
+
+  // ==================== إدارة الصندوق ورأس المال والمصاريف ====================
+
+  /// متابعة جميع حركات الصندوق مرتبة من الأحدث للأقدم.
+  Stream<List<CashboxEntry>> watchCashboxEntries() => (select(cashboxEntries)
+        ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+      .watch();
+
+  /// إضافة حركة يدوية للصندوق (إيداع رأس مال، سحب، أو مصروف).
+  Future<void> addCashboxEntry({
+    required String id,
+    required String type,
+    required Decimal amountMru,
+    String paymentMethod = 'CASH',
+    String? category,
+    String? note,
+    String? referenceTxId,
+    DateTime? createdAt,
+  }) {
+    return into(cashboxEntries).insert(
+      CashboxEntriesCompanion.insert(
+        id: id,
+        type: type,
+        amountMru: amountMru,
+        paymentMethod: Value(paymentMethod),
+        category: Value(category),
+        note: Value(note),
+        referenceTxId: Value(referenceTxId),
+        createdAt: createdAt ?? DateTime.now(),
+      ),
+    );
+  }
+
+  /// حذف حركة من الصندوق.
+  Future<void> deleteCashboxEntry(String id) =>
+      (delete(cashboxEntries)..where((t) => t.id.equals(id))).go();
 }
 
 String sanitizeDbScope(String scope) {
