@@ -162,29 +162,21 @@ class _DailyGoldPriceScreenState extends ConsumerState<DailyGoldPriceScreen> {
                       ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () {
-                      ref.read(currencyUnitProvider.notifier).state =
-                          unit == CurrencyUnit.mro
-                              ? CurrencyUnit.mru
-                              : CurrencyUnit.mro;
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft(context),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        unitCode,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySoft(context),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      unitCode,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
                       ),
                     ),
                   ),

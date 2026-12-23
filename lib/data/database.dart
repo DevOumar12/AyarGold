@@ -822,6 +822,20 @@ class AppDatabase extends _$AppDatabase {
   /// حذف حركة من الصندوق.
   Future<void> deleteCashboxEntry(String id) =>
       (delete(cashboxEntries)..where((t) => t.id.equals(id))).go();
+
+  /// تصفير الحساب بالكامل: حذف جميع السجلات المالية والمخزون والعملاء والمستثمرين والصندوق محلياً في معاملة واحدة.
+  Future<void> resetAllAccountData() {
+    return transaction(() async {
+      await delete(cashboxEntries).go();
+      await delete(customerSettlements).go();
+      await delete(investorEntries).go();
+      await delete(paymentSplits).go();
+      await delete(transactions).go();
+      await delete(goldBatches).go();
+      await delete(investors).go();
+      await delete(customers).go();
+    });
+  }
 }
 
 String sanitizeDbScope(String scope) {

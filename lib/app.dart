@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/providers.dart';
 import 'core/supabase_config.dart';
@@ -54,6 +57,20 @@ class AuthGate extends ConsumerWidget {
       ref.watch(latestMarketRateProvider);
       return HomeShell(key: ValueKey(userKey));
     }
+
+    ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
+      final authState = next.valueOrNull;
+      final session = authState?.session;
+      if (authState?.event == AuthChangeEvent.signedIn && session != null) {
+        final storage = ref.read(secureStorageProvider);
+        unawaited(storage.saveSessionToken(session.accessToken));
+        final email = session.user.email;
+        if (email != null && email.isNotEmpty) {
+          unawaited(storage.saveLastEmail(email));
+        }
+        ref.invalidate(mySubscriptionProvider);
+      }
+    });
 
     final authAsync = ref.watch(authStateProvider);
     final currentUser = ref.read(authRepositoryProvider).currentUser;

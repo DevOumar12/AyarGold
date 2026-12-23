@@ -80,12 +80,8 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
             if (rShop.isNotEmpty) shopName = rShop;
             if (rPhone.isNotEmpty) phone = rPhone;
 
-            final rCurrency = row['currency_type'] as String?;
-            if (rCurrency == 'MRU') {
-              ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mru;
-            } else if (rCurrency == 'MRO') {
-              ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mro;
-            }
+            // الاعتماد الدائم على الأوقية القديمة (MRO) في التطبيق
+            ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mro;
 
             if (savedManual == null && row['manual_base_22k'] != null) {
               final cloudManual =

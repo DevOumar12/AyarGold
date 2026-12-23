@@ -102,21 +102,6 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
     return v;
   }
 
-  void _onCurrencyChanged(CurrencyUnit next) {
-    final prev = ref.read(currencyUnitProvider);
-    if (prev == next) return;
-    for (final line in _lines) {
-      final oldDisp = _parseDisplay(line.controller.text);
-      if (oldDisp > Decimal.zero) {
-        final mru = CurrencyConverter.fromDisplay(oldDisp, prev);
-        final newDisp = CurrencyConverter.toDisplay(mru, next).round(scale: 2);
-        line.controller.text = newDisp.toString();
-      }
-    }
-    ref.read(currencyUnitProvider.notifier).state = next;
-    setState(() {});
-  }
-
   void _addPaymentLine(Decimal remainingDisp) {
     final used = _lines.map((l) => l.method).toSet();
     final nextMethod = _methods
@@ -528,7 +513,7 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                           ),
                           const SizedBox(width: 8),
 
-                          // العملة
+                          // العملة (أوقية قديمة MRO)
                           Expanded(
                             flex: 3,
                             child: Column(
@@ -536,45 +521,25 @@ class _SplitPaymentScreenState extends ConsumerState<SplitPaymentScreen> {
                               children: [
                                 const _FieldLabel('العملة'),
                                 const SizedBox(height: 6),
-                                DropdownButtonFormField<CurrencyUnit>(
-                                  key: ValueKey(unit),
-                                  initialValue: unit,
-                                  isDense: true,
-                                  isExpanded: true,
-                                  iconSize: 18,
-                                  decoration: const InputDecoration(
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 12,
+                                Container(
+                                  height: 48,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primarySoft(context),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.35),
                                     ),
                                   ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: CurrencyUnit.mro,
-                                      child: Text(
-                                        'MRO',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
+                                  child: const Text(
+                                    'MRO',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
                                     ),
-                                    DropdownMenuItem(
-                                      value: CurrencyUnit.mru,
-                                      child: Text(
-                                        'MRU',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (v) {
-                                    if (v != null) _onCurrencyChanged(v);
-                                  },
+                                  ),
                                 ),
                               ],
                             ),

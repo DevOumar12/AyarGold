@@ -72,7 +72,7 @@ class _SubscriptionPlansScreenState
                               ),
                             ),
                             Text(
-                              '$priceMru أوقية جديدة ($priceMro أوقية قديمة)',
+                              '$priceMro أوقية قديمة (MRO)',
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -219,7 +219,7 @@ class _SubscriptionPlansScreenState
                           : profile.ownerName;
                       final msg = StringBuffer()
                         ..writeln('مرحباً، أرغب في تفعيل اشتراك تطبيق عيار الذهب:')
-                        ..writeln('• الباقة: $planTitle ($priceMru MRU)')
+                        ..writeln('• الباقة: $planTitle ($priceMro أوقية قديمة MRO)')
                         ..writeln('• وسيلة الدفع: $selectedWallet')
                         ..writeln(
                           shopInfo.isNotEmpty ? '• المحل: $shopInfo' : '',
@@ -366,14 +366,14 @@ class _SubscriptionPlansScreenState
 
                 const SizedBox(height: 30),
 
-                // 4. بطاقة الاشتراك الشهري (500 أوقية جديدة)
+                // 4. بطاقة الاشتراك الشهري (5,000 أوقية قديمة)
                 _PlanActionCard(
                   backgroundColor: const Color(0xFF2B1C08),
                   borderColor: const Color(0x66D4AF37),
                   icon: Icons.workspace_premium_rounded,
                   iconColor: const Color(0xFFE5BD43),
                   title: 'الاشتراك الشهري',
-                  subtitle: '500 أوقية جديدة / شهر • وصول كامل لجميع المزايا',
+                  subtitle: '5,000 أوقية قديمة / شهر • وصول كامل لجميع المزايا',
                   onTap: () => _openPlanCheckoutSheet(
                     planTitle: 'الاشتراك الشهري',
                     priceMru: '500',
@@ -383,14 +383,14 @@ class _SubscriptionPlansScreenState
 
                 const SizedBox(height: 16),
 
-                // 5. بطاقة الاشتراك السنوي (5,000 أوقية جديدة)
+                // 5. بطاقة الاشتراك السنوي (50,000 أوقية قديمة)
                 _PlanActionCard(
                   backgroundColor: const Color(0xFF0A2E14),
                   borderColor: const Color(0x6622C55E),
                   icon: Icons.verified_rounded,
                   iconColor: const Color(0xFF4ADE80),
                   title: 'الاشتراك السنوي',
-                  subtitle: '5,000 أوقية جديدة / سنة • وفّر شهرين مجاناً (1,000 MRU)',
+                  subtitle: '50,000 أوقية قديمة / سنة • وفّر شهرين مجاناً (10,000 MRO)',
                   badgeText: 'الأوفر',
                   onTap: () => _openPlanCheckoutSheet(
                     planTitle: 'الاشتراك السنوي',

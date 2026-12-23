@@ -204,29 +204,21 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                               ),
                             ),
                           ),
-                          GestureDetector(
-                            onTap: () {
-                              ref.read(currencyUnitProvider.notifier).state =
-                                  unit == CurrencyUnit.mro
-                                      ? CurrencyUnit.mru
-                                      : CurrencyUnit.mro;
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primarySoft(context),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                unitCode,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft(context),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              unitCode,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
                               ),
                             ),
                           ),

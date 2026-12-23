@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/providers.dart';
 import '../../core/supabase_config.dart';
@@ -62,9 +63,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           await repo.signInWithGoogle();
         } else {
           await repo.signInWithApple();
-        }
-        if (mounted && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
         }
       } else {
         final fallbackEmail =
@@ -168,6 +166,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
+      final authState = next.valueOrNull;
+      if (authState?.event == AuthChangeEvent.signedIn &&
+          authState?.session != null &&
+          mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
+
     final strength = _passwordStrength(_passwordCtrl.text);
     final strengthColor = strength < 0.4
         ? AppColors.dangerColor(context)

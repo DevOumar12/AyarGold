@@ -24,6 +24,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static final _backupDateFmt = DateFormat('dd/MM/yyyy • HH:mm', 'en_US');
   final _manual22kCtrl = TextEditingController();
   bool _syncing = false;
+  bool _resetting = false;
   String? _lastBackupText;
 
   @override
@@ -63,12 +64,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
     try {
-      final unit = ref.read(currencyUnitProvider);
       final base22Mru = ref.read(base22MruProvider);
       final isDark = ref.read(isDarkModeProvider);
       await client.from('merchants').upsert({
         'id': user.id,
-        'currency_type': unit == CurrencyUnit.mro ? 'MRO' : 'MRU',
+        'currency_type': 'MRO',
         'pricing_source': 'MANUAL',
         'manual_base_22k': base22Mru.toString(),
         'is_dark_mode': isDark,
@@ -89,12 +89,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           .eq('id', user.id)
           .maybeSingle();
       if (row == null) return;
-      final rCurrency = row['currency_type'] as String?;
-      if (rCurrency == 'MRU') {
-        ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mru;
-      } else if (rCurrency == 'MRO') {
-        ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mro;
-      }
+      ref.read(currencyUnitProvider.notifier).state = CurrencyUnit.mro;
       if (row['manual_base_22k'] != null) {
         final manual = Decimal.tryParse(row['manual_base_22k'].toString());
         if (manual != null && manual > Decimal.zero) {
@@ -373,27 +368,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 14),
-                  SegmentedButton<CurrencyUnit>(
-                    segments: const [
-                      ButtonSegment(
-                        value: CurrencyUnit.mro,
-                        label: Text('أوقية قديمة (MRO)'),
-                      ),
-                      ButtonSegment(
-                        value: CurrencyUnit.mru,
-                        label: Text('أوقية جديدة (MRU)'),
-                      ),
-                    ],
-                    selected: {unit},
-                    onSelectionChanged: (s) {
-                      final next = s.first;
-                      ref.read(currencyUnitProvider.notifier).state = next;
-                      _manual22kCtrl.text =
-                          CurrencyConverter.toDisplay(base22Mru, next)
-                              .toString();
-                    },
+                  AppRecessedBox(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'العملة المعتمدة في التطبيق',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted(context),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft(context),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'أوقية قديمة (MRO)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   AppRecessedBox(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -508,6 +515,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _confirmResetAccount() async {
+    if (_resetting) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              color: AppColors.dangerColor(ctx),
+            ),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('تصفير الحساب')),
+          ],
+        ),
+        content: const Text(
+          'هل أنت متأكد من تصفير الحساب؟\n\n'
+          'سيتم حذف جميع عمليات الشراء والبيع، السبائك، رصيد الصندوق والمصاريف، الديون والعملاء، وسجلات المستثمرين نهائياً (محلياً وعلى السحابة)، مع الإبقاء على بيانات تسجيل الدخول والاشتراك.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.dangerColor(ctx),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(110, 44),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('تصفير الحساب'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _resetting = true);
+    try {
+      await ref.read(appDatabaseProvider).resetAllAccountData();
+      String? cloudErr;
+      if (SupabaseConfig.isInitialized) {
+        cloudErr = await ref.read(syncServiceProvider).wipeCloudAccountData();
+      }
+      if (!mounted) return;
+      if (cloudErr != null) {
+        _snack(
+          'تم تصفير البيانات محلياً، وتعذّر مسح النسخة السحابية (تحقق من الاتصال).',
+        );
+      } else {
+        _snack('تم تصفير الحساب بنجاح وبدء سجل جديد نظيف.');
+      }
+    } catch (e) {
+      _snack('تعذّر تصفير الحساب: $e');
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(currencyUnitProvider);
@@ -600,6 +668,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           iconColor: AppColors.primary,
           title: 'سياسة الخصوصية',
           onTap: _showPrivacyPolicySheet,
+        ),
+        const SizedBox(height: 10),
+        _SettingsPillRow(
+          icon: Icons.restart_alt_rounded,
+          iconColor: AppColors.dangerColor(context),
+          title: 'تصفير الحساب',
+          trailingText: _resetting ? 'جاري...' : null,
+          onTap: _confirmResetAccount,
         ),
         if (sub?.isAdmin == true) ...[
           const SizedBox(height: 10),

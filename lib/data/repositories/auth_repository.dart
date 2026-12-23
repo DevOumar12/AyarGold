@@ -19,7 +19,10 @@ class AuthRepository {
 
   final SecureStorageService _secureStorage;
 
-  static const String _oauthRedirectUrl = 'io.ayargold.app://login-callback';
+  static const String oauthRedirectUrl = 'io.ayargold.app://login-callback';
+
+  static LaunchMode get _oauthLaunchMode =>
+      kIsWeb ? LaunchMode.platformDefault : LaunchMode.inAppBrowserView;
 
   SupabaseClient get _client {
     final c = SupabaseConfig.clientOrNull;
@@ -97,11 +100,12 @@ class AuthRepository {
     try {
       final ok = await _client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: kIsWeb ? null : _oauthRedirectUrl,
-        authScreenLaunchMode: LaunchMode.externalApplication,
+        redirectTo: kIsWeb ? null : oauthRedirectUrl,
+        authScreenLaunchMode: _oauthLaunchMode,
+        queryParams: const {'prompt': 'select_account'},
       );
       if (!ok) {
-        throw const AuthFailure('تعذّر فتح صفحة تسجيل الدخول عبر Google.');
+        throw const AuthFailure('تعذّر فتح صفحة تسجيل الدخول عبر Gmail.');
       }
     } on AuthException catch (e) {
       throw AuthFailure(_localizeAuthError(e.message));
@@ -113,11 +117,11 @@ class AuthRepository {
     try {
       final ok = await _client.auth.signInWithOAuth(
         OAuthProvider.apple,
-        redirectTo: kIsWeb ? null : _oauthRedirectUrl,
-        authScreenLaunchMode: LaunchMode.externalApplication,
+        redirectTo: kIsWeb ? null : oauthRedirectUrl,
+        authScreenLaunchMode: _oauthLaunchMode,
       );
       if (!ok) {
-        throw const AuthFailure('تعذّر فتح صفحة تسجيل الدخول عبر Apple / iCloud.');
+        throw const AuthFailure('تعذّر فتح صفحة تسجيل الدخول عبر iCloud.');
       }
     } on AuthException catch (e) {
       throw AuthFailure(_localizeAuthError(e.message));
@@ -129,7 +133,7 @@ class AuthRepository {
     try {
       await _client.auth.resetPasswordForEmail(
         email.trim(),
-        redirectTo: kIsWeb ? null : _oauthRedirectUrl,
+        redirectTo: kIsWeb ? null : oauthRedirectUrl,
       );
     } on AuthException catch (e) {
       throw AuthFailure(_localizeAuthError(e.message));

@@ -617,4 +617,30 @@ class SyncService {
       pulledRecords: pullRes.pulledRecords,
     );
   }
+
+  /// حذف جميع سجلات الحساب المالية والمخزون من السحابة (عند تصفير الحساب) مع الإبقاء على حساب التاجر واشتراكه.
+  Future<String?> wipeCloudAccountData() async {
+    final client = SupabaseConfig.clientOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return null;
+    if (_db.userScope != sanitizeDbScope(user.id)) return null;
+
+    final merchantId = user.id;
+    try {
+      // الحذف بترتيب آمن يراعي العلاقات الخارجية (الجداول الفرعية ثم الرئيسية)
+      try {
+        await client.from('cashbox_entries').delete().eq('merchant_id', merchantId);
+      } catch (_) {}
+      await client.from('customer_settlements').delete().eq('merchant_id', merchantId);
+      await client.from('investor_entries').delete().eq('merchant_id', merchantId);
+      await client.from('payment_splits').delete().eq('merchant_id', merchantId);
+      await client.from('transactions').delete().eq('merchant_id', merchantId);
+      await client.from('batches').delete().eq('merchant_id', merchantId);
+      await client.from('investors').delete().eq('merchant_id', merchantId);
+      await client.from('customers').delete().eq('merchant_id', merchantId);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
 }
