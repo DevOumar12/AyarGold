@@ -416,6 +416,39 @@ class _PurchaseSessionDetailScreenState
     super.dispose();
   }
 
+  Future<void> _confirmDeletePurchase(GoldTransaction tx) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف عملية الشراء'),
+        content: Text(
+          'هل تريد حذف عملية شراء (${tx.weightGrams} غ)؟ سيتم استرجاع المبلغ المدفوع إلى الصندوق وتحديث رصيد العميل تلقائياً.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.dangerColor(ctx),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    await ref.read(appDatabaseProvider).deletePurchaseTransaction(tx.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم حذف عملية الشراء بنجاح.')),
+    );
+  }
+
   void _addPurchaseToSession() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -997,6 +1030,8 @@ class _PurchaseSessionDetailScreenState
                                     color: AppColors.cardBorder(context),
                                   ),
                                 InkWell(
+                                  onLongPress: () =>
+                                      _confirmDeletePurchase(filtered[i]),
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                       builder: (_) => TransactionDetailScreen(

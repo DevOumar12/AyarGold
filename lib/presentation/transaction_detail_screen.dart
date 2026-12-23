@@ -183,6 +183,42 @@ class _TransactionDetailScreenState
     }
   }
 
+  Future<void> _confirmDeletePurchase() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف عملية الشراء'),
+        content: const Text(
+          'هل أنت متأكد من حذف عملية الشراء هذه؟ سيتم استرجاع المبلغ المدفوع إلى الصندوق وتحديث رصيد العميل تلقائياً.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.dangerColor(ctx),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف العملية'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    await ref
+        .read(appDatabaseProvider)
+        .deletePurchaseTransaction(widget.transaction.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم حذف عملية الشراء وتحديث الصندوق والرصيد.')),
+    );
+    Navigator.of(context).pop(true);
+  }
+
   void _previewReceipt(String path) {
     final file = File(path);
     if (!file.existsSync()) return;
@@ -294,6 +330,14 @@ class _TransactionDetailScreenState
                           ],
                         ),
                       ),
+                      if (tx.type == 'BUY' || tx.type == 'SOLD') ...[
+                        AppSquareIconButton(
+                          icon: Icons.delete_outline_rounded,
+                          tooltip: 'حذف عملية الشراء',
+                          onTap: _confirmDeletePurchase,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       AppSquareIconButton(
                         icon: Icons.picture_as_pdf_outlined,
                         tooltip: 'مشاركة الفاتورة PDF',

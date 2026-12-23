@@ -210,6 +210,55 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// حذف عملية شراء بالكامل مع عكس أثرها على الصندوق ورصيد العميل وتقسيمات الدفع في معاملة ACID واحدة.
+  Future<void> deletePurchaseTransaction(String transactionId) {
+    return transaction(() async {
+      final tx = await (select(transactions)
+            ..where((t) => t.id.equals(transactionId)))
+          .getSingleOrNull();
+      if (tx == null) return;
+
+      final txSplits = await (select(paymentSplits)
+            ..where((s) => s.transactionId.equals(transactionId)))
+          .get();
+
+      final debtMru = txSplits
+          .where((s) => s.method == 'DEBT')
+          .fold<Decimal>(Decimal.zero, (sum, s) => sum + s.amountMru);
+      final repaidMru = txSplits
+          .where((s) => s.method.startsWith('REPAY_'))
+          .fold<Decimal>(Decimal.zero, (sum, s) => sum + s.amountMru);
+      final remainingDebtImpact = debtMru - repaidMru;
+
+      // عكس أثر الدين المتبقي على رصيد العميل (في الشراء كان الرصيد ينقص بمقدار الدين ويزداد بالسداد)
+      if (tx.customerId != null && remainingDebtImpact != Decimal.zero) {
+        final c = await (select(customers)
+              ..where((t) => t.id.equals(tx.customerId!)))
+            .getSingleOrNull();
+        if (c != null) {
+          await (update(customers)..where((t) => t.id.equals(c.id))).write(
+            CustomersCompanion(
+              balanceMru: Value(c.balanceMru + remainingDebtImpact),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        }
+      }
+
+      // حذف حركات الصندوق المرتبطة بالعملية (شراء الذهب أو دفعات سداد دينها) لاسترجاع الرصيد تلقائياً
+      await (delete(cashboxEntries)
+            ..where((e) => e.referenceTxId.equals(transactionId)))
+          .go();
+
+      // حذف تقسيمات الدفع ثم حذف العملية نفسها
+      await (delete(paymentSplits)
+            ..where((s) => s.transactionId.equals(transactionId)))
+          .go();
+      await (delete(transactions)..where((t) => t.id.equals(transactionId)))
+          .go();
+    });
+  }
+
   /// متابعة جميع الدفعات (السبائك) مرتبة من الأحدث للأقدم.
   Stream<List<GoldBatche>> watchBatches() => (select(goldBatches)
         ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
