@@ -443,6 +443,10 @@ class _PurchaseSessionDetailScreenState
 
     if (confirmed != true || !mounted) return;
     await ref.read(appDatabaseProvider).deletePurchaseTransaction(tx.id);
+    await ref.read(syncServiceProvider).deletePurchaseFromCloud(
+          tx.id,
+          affectedCustomerId: tx.customerId,
+        );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم حذف عملية الشراء بنجاح.')),

@@ -212,6 +212,10 @@ class _TransactionDetailScreenState
     await ref
         .read(appDatabaseProvider)
         .deletePurchaseTransaction(widget.transaction.id);
+    await ref.read(syncServiceProvider).deletePurchaseFromCloud(
+          widget.transaction.id,
+          affectedCustomerId: widget.transaction.customerId,
+        );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم حذف عملية الشراء وتحديث الصندوق والرصيد.')),

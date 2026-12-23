@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase_config.dart';
@@ -154,6 +156,7 @@ class SyncService {
     try {
       final merchantId = user.id;
       await _ensureMerchantRow(client, user);
+      await _flushPendingDeletes(client, merchantId);
 
       // 1. مزامنة العملاء أولاً (لضمان وجود مفاتيح الربط الخارجية)
       final localCustomers = await _db.select(_db.customers).get();
@@ -409,6 +412,10 @@ class SyncService {
       final merchantId = user.id;
       var pulled = 0;
 
+      // تنفيذ أي عمليات حذف معلّقة على السحابة قبل الاستعادة لمنع عودة العمليات المحذوفة
+      await _flushPendingDeletes(client, merchantId);
+      final stillPendingDeletes = await _readPendingDeletes();
+
       final remoteCustomers =
           await client.from('customers').select().eq('merchant_id', merchantId);
       final remoteBatches =
@@ -473,6 +480,7 @@ class SyncService {
         }
 
         for (final row in remoteTxs) {
+          if (stillPendingDeletes.contains(row['id'] as String)) continue;
           await _db.into(_db.transactions).insertOnConflictUpdate(
                 TransactionsCompanion.insert(
                   id: row['id'] as String,
@@ -616,6 +624,119 @@ class SyncService {
       uploadedRecords: pushRes.uploadedRecords,
       pulledRecords: pullRes.pulledRecords,
     );
+  }
+
+  Future<File> _pendingDeletesFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'pending_tx_deletes_${_db.userScope}.json'));
+  }
+
+  Future<Set<String>> _readPendingDeletes() async {
+    try {
+      final f = await _pendingDeletesFile();
+      if (!await f.exists()) return <String>{};
+      final raw = jsonDecode(await f.readAsString());
+      if (raw is List) {
+        return raw.map((e) => e.toString()).toSet();
+      }
+    } catch (_) {}
+    return <String>{};
+  }
+
+  Future<void> _writePendingDeletes(Set<String> ids) async {
+    try {
+      final f = await _pendingDeletesFile();
+      if (ids.isEmpty) {
+        if (await f.exists()) await f.delete();
+      } else {
+        await f.writeAsString(jsonEncode(ids.toList()));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _deleteTxRemote(
+    SupabaseClient client,
+    String merchantId,
+    String txId,
+  ) async {
+    try {
+      await client
+          .from('cashbox_entries')
+          .delete()
+          .eq('merchant_id', merchantId)
+          .eq('reference_tx_id', txId);
+    } catch (_) {}
+    await client
+        .from('payment_splits')
+        .delete()
+        .eq('merchant_id', merchantId)
+        .eq('transaction_id', txId);
+    await client
+        .from('transactions')
+        .delete()
+        .eq('merchant_id', merchantId)
+        .eq('id', txId);
+  }
+
+  Future<void> _flushPendingDeletes(
+    SupabaseClient client,
+    String merchantId,
+  ) async {
+    final pending = await _readPendingDeletes();
+    if (pending.isEmpty) return;
+    final remaining = Set<String>.of(pending);
+    for (final txId in pending) {
+      try {
+        await _deleteTxRemote(client, merchantId, txId);
+        remaining.remove(txId);
+      } catch (_) {}
+    }
+    await _writePendingDeletes(remaining);
+  }
+
+  /// حذف عملية شراء من سحابة Supabase (مع حفظها في قائمة الانتظار عند انقطاع الإنترنت لمنع عودتها عند إعادة التشغيل).
+  Future<void> deletePurchaseFromCloud(
+    String transactionId, {
+    String? affectedCustomerId,
+  }) async {
+    final pending = await _readPendingDeletes();
+    pending.add(transactionId);
+    await _writePendingDeletes(pending);
+
+    final client = SupabaseConfig.clientOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    if (_db.userScope != sanitizeDbScope(user.id)) return;
+
+    final merchantId = user.id;
+    try {
+      await _deleteTxRemote(client, merchantId, transactionId);
+
+      // تحديث رصيد العميل في السحابة بعد عكس أثر الدين
+      if (affectedCustomerId != null) {
+        final c = await (_db.select(_db.customers)
+              ..where((t) => t.id.equals(affectedCustomerId)))
+            .getSingleOrNull();
+        if (c != null) {
+          await client.from('customers').upsert(
+            {
+              'id': c.id,
+              'merchant_id': merchantId,
+              'full_name': c.fullName,
+              'phone': c.phone,
+              'balance_mru': c.balanceMru.toString(),
+              'updated_at': c.updatedAt.toUtc().toIso8601String(),
+            },
+            onConflict: 'id',
+          );
+        }
+      }
+
+      pending.remove(transactionId);
+      await _writePendingDeletes(pending);
+    } catch (_) {
+      // سيبقى المعرّف في قائمة الانتظار ليُحذف تلقائياً فور عودة الاتصال قبل أي pull
+    }
   }
 
   /// حذف جميع سجلات الحساب المالية والمخزون من السحابة (عند تصفير الحساب) مع الإبقاء على حساب التاجر واشتراكه.
