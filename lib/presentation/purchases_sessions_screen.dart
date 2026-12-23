@@ -289,14 +289,19 @@ class _SessionRowCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(appDatabaseProvider);
-    final base22Mru = ref.watch(base22MruProvider);
 
     return StreamBuilder<List<GoldTransaction>>(
       stream: db.watchBatchTransactions(session.id),
       builder: (context, txSnap) {
-        final txs = (txSnap.data ?? const [])
+        final allTxs = txSnap.data ?? const <GoldTransaction>[];
+        final txs = allTxs
             .where((t) => t.type == 'BUY' || t.type == 'SOLD')
             .toList();
+        final unsoldTxs = txs.where((t) => t.type == 'BUY').toList();
+        final sellTxs = allTxs.where((t) => t.type == 'SELL').toList();
+        final allSold =
+            txs.isNotEmpty && unsoldTxs.isEmpty && sellTxs.isNotEmpty;
+
         final totalWeight = txs.fold<Decimal>(
           Decimal.zero,
           (sum, t) => sum + t.weightGrams,
@@ -305,18 +310,12 @@ class _SessionRowCard extends ConsumerWidget {
           Decimal.zero,
           (sum, t) => sum + t.totalMru,
         );
-        final weightedKarat = GoldCalculator.weightedAverageKarat(
-          txs.map((t) => (weight: t.weightGrams, karat: t.measuredKarat)),
+        final soldRevenueMru = sellTxs.fold<Decimal>(
+          Decimal.zero,
+          (sum, t) => sum + t.totalMru,
         );
-        final marketValMru = totalWeight > Decimal.zero
-            ? GoldCalculator.total(
-                weightGrams: totalWeight,
-                karat: weightedKarat,
-                base22Price: base22Mru,
-              )
-            : Decimal.zero;
-        final profitPct = totalCostMru > Decimal.zero
-            ? ((marketValMru - totalCostMru).toDouble() /
+        final profitPct = (allSold && totalCostMru > Decimal.zero)
+            ? ((soldRevenueMru - totalCostMru).toDouble() /
                     totalCostMru.toDouble()) *
                 100.0
             : 0.0;
@@ -342,7 +341,7 @@ class _SessionRowCard extends ConsumerWidget {
                     if (txs.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        '${txs.length} عملية • ${totalWeight.toStringAsFixed(2)} غ • عيار ${weightedKarat.toStringAsFixed(2)}',
+                        '${txs.length} عملية • ${totalWeight.toStringAsFixed(2)} غ',
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textMuted(context),
@@ -352,7 +351,7 @@ class _SessionRowCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (txs.isNotEmpty) ...[
+              if (allSold) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -621,10 +620,10 @@ class _PurchaseSessionDetailScreenState
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Expanded(
+                                Expanded(
                                   child: Text(
-                                    'ملخص السبيكة والربح',
-                                    style: TextStyle(
+                                    allSold ? 'ملخص السبيكة والربح' : 'ملخص السبيكة',
+                                    style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -650,7 +649,7 @@ class _PurchaseSessionDetailScreenState
                             ),
                             const SizedBox(height: 10),
 
-                            // الصندوق الرئيسي: حالة الربح/الخسارة + المبلغ + النسبة %
+                            // الصندوق الرئيسي في الأعلى: تكلفة الشراء الكلي
                             AppRecessedBox(
                               radius: 16,
                               padding: const EdgeInsets.symmetric(
@@ -659,26 +658,153 @@ class _PurchaseSessionDetailScreenState
                               ),
                               child: Column(
                                 children: [
-                                  if (buyTxs.isEmpty) ...[
+                                  Text(
+                                    'تكلفة الشراء الكلي',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textMuted(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _numFmt.format(totalCostDisp.toDouble()),
+                                    style: const TextStyle(
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    unitLabel,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textMuted(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            // تحته مباشرة: إجمالي الغرامات (وسعر البيع بعد البيع)
+                            if (!allSold)
+                              AppRecessedBox(
+                                radius: 12,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                  horizontal: 14,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
                                     Text(
-                                      '0',
+                                      'إجمالي الغرامات:',
                                       style: TextStyle(
-                                        fontSize: 28,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textMuted(context),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${totalWeight.toStringAsFixed(2)} غ',
+                                      style: const TextStyle(
+                                        fontSize: 16,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.textMuted(context),
+                                        color: AppColors.primary,
                                       ),
                                     ),
-                                    Text(
-                                      unitLabel,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.textMuted(context),
+                                  ],
+                                ),
+                              )
+                            else ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: AppRecessedBox(
+                                      radius: 12,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                        horizontal: 8,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            'إجمالي الغرامات',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color:
+                                                  AppColors.textMuted(context),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            '${totalWeight.toStringAsFixed(2)} غ',
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ] else ...[
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: AppRecessedBox(
+                                      radius: 12,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                        horizontal: 8,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            'سعر البيع ($unitCode)',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color:
+                                                  AppColors.textMuted(context),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            _numFmt.format(
+                                              refValueDisp.toDouble(),
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                              color: profitColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              // نتيجة الربح والخسارة تظهر بعد عملية بيع السبيكة
+                              AppRecessedBox(
+                                radius: 14,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                  horizontal: 14,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
+                                        horizontal: 12,
                                         vertical: 5,
                                       ),
                                       decoration: BoxDecoration(
@@ -697,13 +823,13 @@ class _PurchaseSessionDetailScreenState
                                             size: 16,
                                             color: profitColor,
                                           ),
-                                          const SizedBox(width: 6),
+                                          const SizedBox(width: 5),
                                           Text(
                                             profitMru == Decimal.zero
                                                 ? 'متعادل (0.00%)'
                                                 : '${isProfit ? 'رابح' : 'خاسر'} (${isProfit ? '+' : ''}${profitPct.toStringAsFixed(2)}%)',
                                             style: TextStyle(
-                                              fontSize: 13,
+                                              fontSize: 12.5,
                                               fontWeight: FontWeight.w800,
                                               color: profitColor,
                                             ),
@@ -711,175 +837,18 @@ class _PurchaseSessionDetailScreenState
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(height: 10),
                                     Text(
-                                      '${isProfit ? '+' : ''}${_numFmt.format(profitDisp.toDouble())}',
+                                      '${isProfit ? '+' : ''}${_numFmt.format(profitDisp.toDouble())} $unitCode',
                                       style: TextStyle(
-                                        fontSize: 28,
+                                        fontSize: 15,
                                         fontWeight: FontWeight.w800,
                                         color: profitColor,
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      allSold
-                                          ? '$unitLabel (ربح محقق من البيع)'
-                                          : '$unitLabel (الفرق بين القيمة الحالية وتكلفة الشراء)',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textMuted(context),
-                                      ),
-                                    ),
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-
-                            const SizedBox(height: 10),
-
-                            // 3 صناديق: إجمالي الغرامات | العيار الموزون | القيمة الحالية vs التكلفة
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: AppRecessedBox(
-                                    radius: 12,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                      horizontal: 8,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          'إجمالي الغرامات',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: AppColors.textMuted(context),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          '${totalWeight.toStringAsFixed(2)} غ',
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: AppRecessedBox(
-                                    radius: 12,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                      horizontal: 8,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          'العيار الموزون',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: AppColors.textMuted(context),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          weightedKarat == Decimal.zero
-                                              ? '—'
-                                              : weightedKarat
-                                                  .toStringAsFixed(2),
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: AppRecessedBox(
-                                    radius: 12,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                      horizontal: 8,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          'تكلفة الشراء ($unitCode)',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: AppColors.textMuted(context),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          _numFmt.format(
-                                            totalCostDisp.toDouble(),
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: AppRecessedBox(
-                                    radius: 12,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                      horizontal: 8,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          allSold
-                                              ? 'سعر البيع ($unitCode)'
-                                              : 'القيمة الحالية ($unitCode)',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: AppColors.textMuted(context),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          _numFmt.format(
-                                            refValueDisp.toDouble(),
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            color: profitColor,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                            ],
 
                             if (unsoldTxs.isNotEmpty) ...[
                               const SizedBox(height: 12),
@@ -915,7 +884,7 @@ class _PurchaseSessionDetailScreenState
                                 controller: _searchCtrl,
                                 onChanged: (_) => setState(() {}),
                                 decoration: InputDecoration(
-                                  hintText: 'بحث بالوزن أو العيار...',
+                                  hintText: 'بحث بالوزن...',
                                   prefixIcon: Icon(
                                     Icons.search_rounded,
                                     size: 20,
@@ -981,7 +950,7 @@ class _PurchaseSessionDetailScreenState
                                   Expanded(
                                     flex: 3,
                                     child: Text(
-                                      'البيان',
+                                      'الوزن',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
@@ -1057,7 +1026,7 @@ class _PurchaseSessionDetailScreenState
                                         Expanded(
                                           flex: 3,
                                           child: Text(
-                                            '${filtered[i].weightGrams} غ • عيار ${filtered[i].measuredKarat}',
+                                            '${filtered[i].weightGrams} غ',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
