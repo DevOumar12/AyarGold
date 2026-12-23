@@ -800,7 +800,7 @@ class _RecentTxRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '$titlePrefix • ${tx.weightGrams} غ (عيار ${tx.measuredKarat})',
+                '$titlePrefix • ${tx.weightGrams} غ',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,

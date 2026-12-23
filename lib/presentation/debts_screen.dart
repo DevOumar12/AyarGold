@@ -994,7 +994,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                       Expanded(
                                         flex: 3,
                                         child: Text(
-                                          'البيان',
+                                          'الوزن',
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
