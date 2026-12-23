@@ -215,9 +215,6 @@ class _TransactionDetailScreenState
     final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
     final tx = widget.transaction;
     final totalDisp = CurrencyConverter.toDisplay(tx.totalMru, unit);
-    final gramPriceDisp = tx.weightGrams > Decimal.zero
-        ? totalDisp.toDouble() / tx.weightGrams.toDouble()
-        : CurrencyConverter.toDisplay(tx.base22Mru, unit).toDouble();
 
     final typeLabel = switch (tx.type) {
       'SELL' => 'عملية بيع',
@@ -393,95 +390,32 @@ class _TransactionDetailScreenState
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppRecessedBox(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 10,
-                                horizontal: 8,
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    'الوزن',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textMuted(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '${tx.weightGrams} غ',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
+                      AppRecessedBox(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 14,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'الوزن:',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textMuted(context),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: AppRecessedBox(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 10,
-                                horizontal: 8,
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    'العيار',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textMuted(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    tx.measuredKarat.toString(),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ],
+                            const SizedBox(width: 8),
+                            Text(
+                              '${tx.weightGrams} غ',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: AppRecessedBox(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 10,
-                                horizontal: 8,
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    'سعر الغرام',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textMuted(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _numFmt.format(gramPriceDisp),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),

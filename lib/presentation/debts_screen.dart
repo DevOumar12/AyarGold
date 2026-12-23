@@ -924,7 +924,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                     controller: _searchCtrl,
                                     onChanged: (_) => setState(() {}),
                                     decoration: InputDecoration(
-                                      hintText: 'بحث بالوزن أو العيار...',
+                                      hintText: 'بحث بالوزن...',
                                       prefixIcon: Icon(
                                         Icons.search_rounded,
                                         size: 20,
@@ -1070,7 +1070,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                             Expanded(
                                               flex: 3,
                                               child: Text(
-                                                '${txs[i].weightGrams} غ • عيار ${txs[i].measuredKarat}',
+                                                '${txs[i].weightGrams} غ',
                                                 style: const TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w600,

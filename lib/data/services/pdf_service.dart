@@ -146,16 +146,14 @@ class PdfService {
                 'التاريخ',
                 'النوع',
                 'الوزن (غ)',
-                'العيار',
                 'الإجمالي ($unitCode)',
               ],
               data: [
                 for (final tx in history)
                   [
                     _dateFmt.format(tx.createdAt),
-                    tx.type == 'BUY' ? 'شراء' : 'بيع',
+                    tx.type == 'BUY' || tx.type == 'SOLD' ? 'شراء' : 'بيع',
                     tx.weightGrams.toString(),
-                    tx.measuredKarat.toString(),
                     _numFmt.format(
                       CurrencyConverter.toDisplay(tx.totalMru, unit).toDouble(),
                     ),
@@ -167,8 +165,7 @@ class PdfService {
     );
 
     final dir = await getTemporaryDirectory();
-    final safeName = customer.fullName.replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '_');
-    final file = File(p.join(dir.path, 'statement_${safeName}_${DateTime.now().millisecondsSinceEpoch}.pdf'));
+    final file = File(p.join(dir.path, 'statement_${DateTime.now().millisecondsSinceEpoch}.pdf'));
     await file.writeAsBytes(await pdf.save());
     return file;
   }
@@ -881,12 +878,6 @@ class PdfService {
     final theme = await _buildArabicTheme();
     final pdf = pw.Document(theme: theme);
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
-    final karatPriceMru = GoldCalculator.total(
-      weightGrams: Decimal.one,
-      karat: measuredKarat,
-      base22Price: base22Mru,
-    );
-    final karatPriceDisp = CurrencyConverter.toDisplay(karatPriceMru, unit);
     final totalDisp = CurrencyConverter.toDisplay(totalMru, unit);
 
     const methodLabels = {
@@ -970,15 +961,11 @@ class PdfService {
               cellAlignment: pw.Alignment.center,
               headers: [
                 'الوزن (غرام)',
-                'العيار المقاس',
-                'سعر العيار ($unitCode)',
                 'الإجمالي ($unitCode)',
               ],
               data: [
                 [
                   weightGrams.toString(),
-                  measuredKarat.toString(),
-                  _numFmt.format(karatPriceDisp.toDouble()),
                   _numFmt.format(totalDisp.toDouble()),
                 ],
               ],
