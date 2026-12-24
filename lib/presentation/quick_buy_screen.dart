@@ -19,7 +19,7 @@ String formatMoney(Decimal mru, CurrencyUnit unit) {
   return _money.format(shown.toDouble());
 }
 
-/// شاشة الشراء السريع للذهب: إدخال عدد الغرامات والسعر النهائي يدوياً بدون حساب تلقائي.
+/// شاشة الشراء السريع للذهب: إدخال عدد الغرامات وسعر الغرام وحساب النتيجة تلقائياً في الأسفل.
 class QuickBuyScreen extends ConsumerStatefulWidget {
   const QuickBuyScreen({
     super.key,
@@ -38,7 +38,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   static const _uuid = Uuid();
 
   final _weight = TextEditingController();
-  final _finalPrice = TextEditingController();
+  final _gramPrice = TextEditingController();
   String? _selectedBatchId;
   CurrencyUnit? _lastUnit;
 
@@ -51,20 +51,20 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   @override
   void dispose() {
     _weight.dispose();
-    _finalPrice.dispose();
+    _gramPrice.dispose();
     super.dispose();
   }
 
-  void _syncFinalPriceWithUnit(CurrencyUnit nextUnit) {
+  void _syncGramPriceWithUnit(CurrencyUnit nextUnit) {
     final prevUnit = _lastUnit;
     if (prevUnit == null || prevUnit == nextUnit) {
       _lastUnit = nextUnit;
       return;
     }
-    final parsed = _parse(_finalPrice.text);
+    final parsed = _parse(_gramPrice.text);
     if (parsed != null && parsed > Decimal.zero) {
       final mru = CurrencyConverter.fromDisplay(parsed, prevUnit);
-      _finalPrice.text = CurrencyConverter.toDisplay(mru, nextUnit).toString();
+      _gramPrice.text = CurrencyConverter.toDisplay(mru, nextUnit).toString();
     }
     _lastUnit = nextUnit;
   }
@@ -102,14 +102,9 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
     required List<GoldBatche> openBatches,
     required Decimal currentBatchWeight,
     required Decimal weightGrams,
+    required Decimal gramPriceMru,
     required Decimal totalMru,
   }) async {
-    // حفظ سعر الغرام الفعلي المستنتج وعيار افتراضي (22) للتوافق مع قاعدة البيانات والمزامنة
-    final derivedGramMru =
-        (totalMru / weightGrams).toDecimal(scaleOnInfinitePrecision: 4);
-    final safeBase22Mru =
-        derivedGramMru > Decimal.zero ? derivedGramMru : Decimal.one;
-
     final batch = await _ensureOpenBatch(openBatches);
     if (!mounted) return;
     final saved = await Navigator.of(context).push<bool>(
@@ -119,14 +114,14 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
           currentBatchWeight: currentBatchWeight,
           weightGrams: weightGrams,
           measuredKarat: Decimal.fromInt(22),
-          base22Mru: safeBase22Mru,
+          base22Mru: gramPriceMru,
           totalMru: totalMru,
         ),
       ),
     );
     if (saved == true && mounted) {
       _weight.clear();
-      _finalPrice.clear();
+      _gramPrice.clear();
       setState(() {});
       if (widget.asModalPage) {
         Navigator.of(context).pop();
@@ -137,18 +132,20 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(currencyUnitProvider);
-    _syncFinalPriceWithUnit(unit);
+    _syncGramPriceWithUnit(unit);
     final db = ref.watch(appDatabaseProvider);
 
     final unitCode = unit == CurrencyUnit.mro ? 'MRO' : 'MRU';
     final unitLabel = unit == CurrencyUnit.mro ? 'أوقية قديمة' : 'أوقية جديدة';
     final w = _parse(_weight.text);
-    final priceDisp = _parse(_finalPrice.text);
+    final gramPriceDisp = _parse(_gramPrice.text);
     final validWeight = w != null && w > Decimal.zero;
-    final validPrice = priceDisp != null && priceDisp > Decimal.zero;
-    final valid = validWeight && validPrice;
-    final totalMru =
-        validPrice ? CurrencyConverter.fromDisplay(priceDisp, unit) : null;
+    final validGramPrice = gramPriceDisp != null && gramPriceDisp > Decimal.zero;
+    final valid = validWeight && validGramPrice;
+    final gramPriceMru = validGramPrice
+        ? CurrencyConverter.fromDisplay(gramPriceDisp, unit)
+        : null;
+    final totalMru = valid ? w * gramPriceMru! : null;
 
     final body = StreamBuilder<List<GoldBatche>>(
       stream: db.watchBatches(),
@@ -179,7 +176,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                // بطاقة إدخال عدد الغرامات والسعر النهائي يدوياً
+                // بطاقة إدخال عدد الغرامات وسعر الغرام وعرض النتيجة في الأسفل
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,18 +230,51 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                       ),
                       const SizedBox(height: 14),
                       _NumberField(
-                        controller: _finalPrice,
-                        label: 'السعر النهائي ($unitCode)',
-                        hint: unit == CurrencyUnit.mro ? '500000' : '50000',
+                        controller: _gramPrice,
+                        label: 'سعر الغرام ($unitCode)',
+                        hint: unit == CurrencyUnit.mro ? '45000' : '4500',
                         onChanged: (_) => setState(() {}),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'أدخل السعر النهائي المتفق عليه مباشرة ($unitLabel) وسيُخصم تلقائياً من الصندوق عند إتمام الدفع.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted(context),
+                      const SizedBox(height: 16),
+                      AppRecessedBox(
+                        radius: 16,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 18,
+                          horizontal: 16,
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'الإجمالي المستحق',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textMuted(context),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              totalMru != null
+                                  ? formatMoney(totalMru, unit)
+                                  : '—',
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                color: totalMru != null
+                                    ? AppColors.primary
+                                    : AppColors.textMuted(context),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              unitLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted(context),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -259,6 +289,7 @@ class _QuickBuyScreenState extends ConsumerState<QuickBuyScreen> {
                             openBatches: openBatches,
                             currentBatchWeight: currentBatchWeight,
                             weightGrams: w,
+                            gramPriceMru: gramPriceMru!,
                             totalMru: totalMru!,
                           )
                       : null,
